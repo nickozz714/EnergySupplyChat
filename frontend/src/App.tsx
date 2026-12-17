@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import './App.css'
+import KlantenLijst from './components/KlantenLijst'
+import KlantDetail from './components/KlantDetail'
 
 function App() {
-  const [status, setStatus] = useState('...')
-
-  useEffect(() => {
-    fetch('http://localhost:8000/gezondheid')
-      .then((r) => r.json())
-      .then((d) => setStatus(d.status))
-      .catch(() => setStatus('geen verbinding'))
-  }, [])
+  const [geselecteerdeKlantId, setGeselecteerdeKlantId] = useState<number | null>(null)
 
   return (
-    <div>
-      <h1>EnergySupplyChat</h1>
-      <p>Backend status: {status}</p>
+    <div className="app">
+      {geselecteerdeKlantId === null ? (
+        <KlantenLijst onSelecteer={setGeselecteerdeKlantId} />
+      ) : (
+        <KlantDetail
+          klantId={geselecteerdeKlantId}
+          onTerug={() => setGeselecteerdeKlantId(null)}
+        />
+      )}
     </div>
   )
 }
