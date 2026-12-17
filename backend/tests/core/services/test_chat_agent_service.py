@@ -1,4 +1,5 @@
 import json
+import uuid
 
 from app.core.components.ai_provider import AIProvider
 from app.core.db import SessionLocal
@@ -125,3 +126,103 @@ def test_beantwoord_vraag_is_aanroepbaar_zonder_fastapi_of_mcp():
     )
     resultaat = chat_agent_service.beantwoord_vraag("Simpele vraag", provider=fake)
     assert isinstance(resultaat, ChatAntwoord)
+
+
+def test_verwerk_chatvraag_scoped_tot_klant_stuurt_klant_id_mee_in_sql_prompt():
+    fake = FakeAIProvider(
+        [
+            json.dumps({"tabellen": ["klant"]}),
+            "SELECT naam FROM klant WHERE id = 7 LIMIT 1",
+            json.dumps({"tekst": "Dit is uw gegeven.", "tabel": False, "grafiek": None}),
+            "Klant vroeg naar eigen gegevens.",
+        ]
+    )
+
+    chat_agent_service.verwerk_chatvraag(
+        "Wat zijn mijn gegevens?", sessie_id=f"test-sessie-scope-1-{uuid.uuid4()}", klant_id=7, provider=fake
+    )
+
+    _, sql_prompt = fake.aanroepen[1]
+    assert "klant_id = 7" in sql_prompt
+    assert "Beperk de query tot deze klant" in sql_prompt
+
+
+def test_verwerk_chatvraag_zonder_klant_id_bevat_geen_scope_instructie():
+    fake = FakeAIProvider(
+        [
+            json.dumps({"tabellen": ["klant"]}),
+            "SELECT COUNT(*) AS aantal FROM klant",
+            json.dumps({"tekst": "Er zijn klanten.", "tabel": False, "grafiek": None}),
+            "Vraag over het hele klantenbestand.",
+        ]
+    )
+
+    chat_agent_service.verwerk_chatvraag(
+        "Hoeveel klanten zijn er?", sessie_id=f"test-sessie-geen-scope-1-{uuid.uuid4()}", klant_id=None, provider=fake
+    )
+
+    _, sql_prompt = fake.aanroepen[1]
+    assert "Beperk de query tot deze klant" not in sql_prompt
+    assert "uitsluitend over de klant met klant_id" not in sql_prompt
+
+
+def test_verwerk_chatvraag_legt_contactmoment_en_berichten_vast():
+    sessie_id = f"test-sessie-contactmoment-1-{uuid.uuid4()}"
+    fake = FakeAIProvider(
+        [
+            json.dumps({"tabellen": ["klant"]}),
+            "SELECT COUNT(*) AS aantal FROM klant",
+            json.dumps({"tekst": "Er zijn klanten.", "tabel": False, "grafiek": None}),
+            "Korte samenvatting van dit contact.",
+        ]
+    )
+
+    antwoord = chat_agent_service.verwerk_chatvraag(
+        "Hoeveel klanten zijn er?", sessie_id=sessie_id, provider=fake
+    )
+
+    assert antwoord.contactmoment_id is not None
+
+    with SessionLocal() as session:
+        contactmoment = chat_agent_service.chat_repository.haal_contactmoment_bij_sessie(session, sessie_id)
+        assert contactmoment is not None
+        assert contactmoment.samenvatting == "Korte samenvatting van dit contact."
+        teksten = [(b.afzender.value, b.tekst) for b in contactmoment.berichten]
+        assert ("gebruiker", "Hoeveel klanten zijn er?") in teksten
+        assert ("agent", "Er zijn klanten.") in teksten
+
+
+def test_vervolgvraag_met_zelfde_sessie_id_komt_bij_hetzelfde_contactmoment():
+    sessie_id = f"test-sessie-vervolg-1-{uuid.uuid4()}"
+
+    eerste_fake = FakeAIProvider(
+        [
+            json.dumps({"tabellen": ["klant"]}),
+            "SELECT COUNT(*) AS aantal FROM klant",
+            json.dumps({"tekst": "Er zijn klanten.", "tabel": False, "grafiek": None}),
+            "Eerste samenvatting.",
+        ]
+    )
+    eerste_antwoord = chat_agent_service.verwerk_chatvraag(
+        "Hoeveel klanten zijn er?", sessie_id=sessie_id, provider=eerste_fake
+    )
+
+    tweede_fake = FakeAIProvider(
+        [
+            json.dumps({"tabellen": ["klant"]}),
+            "SELECT naam FROM klant ORDER BY id LIMIT 1",
+            json.dumps({"tekst": "De eerste klant.", "tabel": False, "grafiek": None}),
+            "Bijgewerkte samenvatting.",
+        ]
+    )
+    tweede_antwoord = chat_agent_service.verwerk_chatvraag(
+        "En wie is de eerste klant?", sessie_id=sessie_id, provider=tweede_fake
+    )
+
+    assert tweede_antwoord.contactmoment_id == eerste_antwoord.contactmoment_id
+
+    with SessionLocal() as session:
+        contactmoment = chat_agent_service.chat_repository.haal_contactmoment_bij_sessie(session, sessie_id)
+        assert contactmoment is not None
+        assert len(contactmoment.berichten) == 4
+        assert contactmoment.samenvatting == "Bijgewerkte samenvatting."
