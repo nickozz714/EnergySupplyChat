@@ -12,12 +12,18 @@ class ContractStatus(str, enum.Enum):
     opgezegd = "opgezegd"
 
 
+class ContractType(str, enum.Enum):
+    vast = "vast"
+    dynamisch = "dynamisch"
+
+
 class Contract(Base):
     __tablename__ = "contract"
 
     id = Column(Integer, primary_key=True)
     account_id = Column(Integer, ForeignKey("account.id"), nullable=False)
     contractnummer = Column(String(50), unique=True, nullable=False)
+    type = Column(Enum(ContractType), default=ContractType.vast, nullable=False)
     startdatum = Column(Date, nullable=False)
     einddatum = Column(Date, nullable=True)
     status = Column(Enum(ContractStatus), default=ContractStatus.actief, nullable=False)

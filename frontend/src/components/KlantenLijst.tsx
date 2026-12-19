@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { haalKlanten } from '../api/klanten'
 import type { KlantSamenvatting } from '../types/klant'
 
@@ -12,7 +12,7 @@ function KlantenLijst({ onSelecteer }: Props) {
   const [fout, setFout] = useState<string | null>(null)
   const [zoekterm, setZoekterm] = useState('')
 
-  useEffect(() => {
+  const laadKlanten = useCallback(() => {
     let actief = true
     setLaden(true)
     setFout(null)
@@ -33,15 +33,22 @@ function KlantenLijst({ onSelecteer }: Props) {
     }
   }, [])
 
+  useEffect(() => laadKlanten(), [laadKlanten])
+
   if (laden) {
     return <p>Klanten laden...</p>
   }
 
   if (fout) {
     return (
-      <p role="alert" className="foutmelding">
-        {fout}
-      </p>
+      <div>
+        <p role="alert" className="foutmelding">
+          {fout}
+        </p>
+        <button type="button" onClick={laadKlanten}>
+          Opnieuw proberen
+        </button>
+      </div>
     )
   }
 
@@ -54,6 +61,7 @@ function KlantenLijst({ onSelecteer }: Props) {
       <h1>Klanten</h1>
       <input
         type="text"
+        className="zoekveld"
         placeholder="Zoek op klantnaam..."
         value={zoekterm}
         onChange={(e) => setZoekterm(e.target.value)}

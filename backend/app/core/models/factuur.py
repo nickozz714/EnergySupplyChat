@@ -20,6 +20,8 @@ class Factuur(Base):
     contract_id = Column(Integer, ForeignKey("contract.id"), nullable=True)
     factuurnummer = Column(String(50), unique=True, nullable=False)
     bedrag = Column(Float, nullable=False)
+    periode_van = Column(Date, nullable=False)
+    periode_tot = Column(Date, nullable=False)
     datum = Column(Date, nullable=False)
     status = Column(Enum(FactuurStatus), default=FactuurStatus.open, nullable=False)
 

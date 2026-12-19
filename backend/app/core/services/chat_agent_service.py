@@ -1,11 +1,16 @@
 """Chat-agent-service (Core/Services).
 
 Beantwoordt een natuurlijke-taalvraag via de txt-to-sql pipeline uit
-ARCHITECTUUR.md: (1) relevante tabellen kiezen op basis van TabelMetadata,
+ARCHITECTUUR.md: (1) relevante tabellen kiezen op basis van metadata,
 (2) KolomMetadata + VoorbeeldVraag van die tabellen ophalen, (3) een
 SELECT-query laten genereren, (4) die query door de SQL-veiligheidscontrole
 halen, (5) uitvoeren via de Repository met een read-only databasepad, (6) het
 resultaat laten omzetten naar tekst/tabel/grafiekdata.
+
+Een vervolgvraag binnen dezelfde sessie krijgt de eerdere berichten van het
+Contactmoment als `geschiedenis` mee in alle drie de LLM-aanroepen, zodat
+verwijzingen ("en vorige maand?", "en zijn adres?") correct worden opgelost;
+zonder dat was elke vraag volledig op zichzelf staand.
 
 Kent bewust geen HTTP- of MCP-objecten: `beantwoord_vraag` is aanroepbaar met
 alleen een vraagstring, zodat zowel de API- als de MCP-laag (ENER-8/ENER-9)
@@ -16,8 +21,8 @@ om de pijplijn te testen) en is geen FastAPI/MCP-specifiek object.
 `verwerk_chatvraag` is de ENER-8/ENER-9-ingang: roept `beantwoord_vraag` aan
 en legt de sessie daarna vast als Contactmoment (met AI-samenvatting) plus de
 losse berichten in ContactmomentBericht, via de Repository. Dit is de enige
-Core-service die de API- en MCP-router voor chat aanroepen; de persistentie
-zit bewust hier en niet in de routers, zodat die dun blijven.
+plek die de API- en MCP-router voor chat aanroepen; de persistentie zit
+bewust hier en niet in de routers, zodat die dun blijven.
 """
 import json
 import re
@@ -25,6 +30,7 @@ import re
 from app.core.components import metadata_opzoeker
 from app.core.components.ai_provider import AIProvider, AnthropicProvider
 from app.core.components.sql_veiligheid import OnveiligeQueryError, controleer_select_query
+from sqlalchemy.exc import SQLAlchemyError
 from app.core.db import SessionLocal
 from app.core.models import Afzender
 from app.core.repository import chat_repository
@@ -39,8 +45,14 @@ AGENT_INSTRUCTIE_FALLBACK = (
 _FENCE_PATROON = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE | re.MULTILINE)
 
 
-def beantwoord_vraag(vraag: str, klant_id: int | None = None, provider: AIProvider | None = None) -> ChatAntwoord:
+def beantwoord_vraag(
+    vraag: str,
+    klant_id: int | None = None,
+    geschiedenis: list[tuple[str, str]] | None = None,
+    provider: AIProvider | None = None,
+) -> ChatAntwoord:
     provider = provider or AnthropicProvider()
+    geschiedenis = geschiedenis or []
 
     with SessionLocal() as session:
         instructie = chat_repository.haal_actieve_agent_instructie(session)
@@ -51,7 +63,7 @@ def beantwoord_vraag(vraag: str, klant_id: int | None = None, provider: AIProvid
         bekende_tabelnamen = [t.tabelnaam for t in alle_tabellen]
         tabelkeuze_antwoord = provider.vraag(
             systeem=systeemprompt,
-            gebruikersbericht=_tabelkeuze_prompt(vraag, alle_tabellen),
+            gebruikersbericht=_tabelkeuze_prompt(vraag, alle_tabellen, geschiedenis),
         )
         gekozen_tabellen = metadata_opzoeker.parse_tabelselectie(tabelkeuze_antwoord, bekende_tabelnamen)
 
@@ -59,27 +71,51 @@ def beantwoord_vraag(vraag: str, klant_id: int | None = None, provider: AIProvid
         kolommen = chat_repository.haal_kolom_metadata_voor_tabellen(session, gekozen_tabellen)
         voorbeeldvragen = chat_repository.haal_voorbeeldvragen(session, MAX_VOORBEELDVRAGEN)
 
-        # 3. SQL-query laten genereren, desgewenst gescopet tot één klant.
+        # 3. SQL-query laten genereren, desgewenst gescoped tot één klant.
         sql_antwoord = provider.vraag(
             systeem=systeemprompt,
-            gebruikersbericht=_sql_generatie_prompt(vraag, kolommen, voorbeeldvragen, klant_id),
+            gebruikersbericht=_sql_generatie_prompt(vraag, kolommen, voorbeeldvragen, klant_id, geschiedenis),
         )
 
-    # 4. Veiligheidscontrole — een afgekeurde query wordt nooit uitgevoerd.
+    # 4. Veiligheidscontrole — een afgekeurde query wordt nooit uitgevoerd. Het
+    # taalmodel stelt de query zelf samen (niet beperkt tot de voorbeeldvragen);
+    # lukt dat niet in één keer, dan krijgt het één herkansing met de concrete
+    # afkeuringsreden erbij, zodat een incidentele misser niet meteen als
+    # technische foutmelding bij de gebruiker terechtkomt.
     try:
         veilige_sql = controleer_select_query(_strip_fences(sql_antwoord))
     except OnveiligeQueryError as fout:
-        return ChatAntwoord(
-            tekst=f"Ik kan deze vraag niet veilig beantwoorden: {fout}",
+        herkansing_ruw = provider.vraag(
+            systeem=systeemprompt,
+            gebruikersbericht=_sql_herkansing_prompt(
+                vraag, kolommen, voorbeeldvragen, klant_id, geschiedenis, sql_antwoord, str(fout)
+            ),
         )
+        try:
+            veilige_sql = controleer_select_query(_strip_fences(herkansing_ruw))
+        except OnveiligeQueryError:
+            return ChatAntwoord(
+                tekst="Ik kon deze vraag niet vertalen naar een passende databasequery. "
+                "Probeer de vraag concreter te stellen, bijvoorbeeld met een periode, "
+                "een tabel- of een kolomnaam.",
+            )
 
-    # 5. Uitvoeren via de Repository, met een read-only databasepad.
-    kolomnamen, rijen = chat_repository.voer_veilige_select_uit(veilige_sql)
+    # 5. Uitvoeren via de Repository, met een read-only databasepad. Een query die
+    # de veiligheidscontrole doorstond maar toch niet uitvoerbaar is (bv. een door
+    # het taalmodel verzonnen kolom of een syntaxfout) mag nooit als 500 naar de
+    # aanroeper lekken; de gebruiker krijgt dan gewoon een duidelijk antwoord.
+    try:
+        kolomnamen, rijen = chat_repository.voer_veilige_select_uit(veilige_sql)
+    except SQLAlchemyError:
+        return ChatAntwoord(
+            tekst="Ik kon deze vraag niet beantwoorden door een technisch probleem bij het "
+            "uitvoeren van de query. Probeer het opnieuw of stel de vraag anders.",
+        )
 
     # 6. Resultaat laten omzetten naar tekst, eventueel tabel/grafiekdata.
     eindantwoord_ruw = provider.vraag(
         systeem=systeemprompt,
-        gebruikersbericht=_antwoord_prompt(vraag, kolomnamen, rijen),
+        gebruikersbericht=_antwoord_prompt(vraag, kolomnamen, rijen, geschiedenis),
     )
     return _parse_eindantwoord(eindantwoord_ruw, kolomnamen, rijen, veilige_sql)
 
@@ -94,15 +130,23 @@ def verwerk_chatvraag(
 
     Een vervolgvraag met dezelfde `sessie_id` wordt aan het bestaande
     Contactmoment toegevoegd (geen nieuw contactmoment); de eerste vraag van
-    een sessie maakt er één aan, met `klant_id` indien gegeven.
+    een sessie maakt er één aan, met `klant_id` indien gegeven. De berichten
+    die al in dat Contactmoment stonden, gaan als `geschiedenis` mee de
+    pijplijn in, zodat vervolgvragen in context worden beantwoord.
     """
     provider = provider or AnthropicProvider()
-    antwoord = beantwoord_vraag(vraag, klant_id=klant_id, provider=provider)
 
     with SessionLocal() as session:
         contactmoment = chat_repository.haal_contactmoment_bij_sessie(session, sessie_id)
         if contactmoment is None:
             contactmoment = chat_repository.maak_contactmoment(session, sessie_id, klant_id)
+        eerdere_berichten = [(b.afzender.value, b.tekst) for b in contactmoment.berichten]
+        session.commit()
+
+    antwoord = beantwoord_vraag(vraag, klant_id=klant_id, geschiedenis=eerdere_berichten, provider=provider)
+
+    with SessionLocal() as session:
+        contactmoment = chat_repository.haal_contactmoment_bij_sessie(session, sessie_id)
 
         chat_repository.voeg_bericht_toe(session, contactmoment, Afzender.gebruiker, vraag)
         chat_repository.voeg_bericht_toe(session, contactmoment, Afzender.agent, antwoord.tekst)
@@ -126,18 +170,34 @@ def _strip_fences(tekst: str) -> str:
     return _FENCE_PATROON.sub("", tekst.strip()).strip()
 
 
-def _tabelkeuze_prompt(vraag: str, alle_tabellen) -> str:
+def _formatteer_geschiedenis(geschiedenis: list[tuple[str, str]]) -> str:
+    if not geschiedenis:
+        return ""
+    gesprek = "\n".join(f"{afzender}: {tekst}" for afzender, tekst in geschiedenis)
+    return f"Eerdere berichten in dit gesprek:\n{gesprek}\n\n"
+
+
+def _tabelkeuze_prompt(vraag: str, alle_tabellen, geschiedenis: list[tuple[str, str]] | None = None) -> str:
     tabellen_tekst = metadata_opzoeker.formatteer_tabellen(alle_tabellen)
     return (
-        f"Beschikbare tabellen:\n{tabellen_tekst}\n\n"
-        f"Vraag van de gebruiker: {vraag}\n\n"
-        "Welke tabellen zijn relevant om deze vraag te beantwoorden? Antwoord "
-        'UITSLUITEND met geldige JSON: {"tabellen": ["tabelnaam", ...]}, zonder '
-        "markdown-fences, en gebruik alleen namen uit de lijst hierboven."
+        _formatteer_geschiedenis(geschiedenis or [])
+        + f"Beschikbare tabellen:\n{tabellen_tekst}\n\n"
+        + f"Vraag van de gebruiker: {vraag}\n\n"
+        "Welke tabellen zijn relevant om deze vraag te beantwoorden? Houd "
+        "rekening met eerdere berichten in dit gesprek als de vraag daarnaar "
+        'verwijst. Antwoord UITSLUITEND met geldige JSON: {"tabellen": '
+        '["tabelnaam", ...]}, zonder markdown-fences, en gebruik alleen namen '
+        "uit de lijst hierboven."
     )
 
 
-def _sql_generatie_prompt(vraag: str, kolommen, voorbeeldvragen, klant_id: int | None = None) -> str:
+def _sql_generatie_prompt(
+    vraag: str,
+    kolommen,
+    voorbeeldvragen,
+    klant_id: int | None = None,
+    geschiedenis: list[tuple[str, str]] | None = None,
+) -> str:
     kolommen_tekst = metadata_opzoeker.formatteer_kolommen(kolommen)
     voorbeelden_tekst = metadata_opzoeker.formatteer_voorbeeldvragen(voorbeeldvragen)
     scope_instructie = ""
@@ -149,24 +209,52 @@ def _sql_generatie_prompt(vraag: str, kolommen, voorbeeldvragen, klant_id: int |
             "niet zo is. Geef nooit gegevens van andere klanten terug."
         )
     return (
-        f"Kolommen van de relevante tabellen:\n{kolommen_tekst}\n\n"
-        f"Voorbeeldvragen met bijbehorende SQL:\n{voorbeelden_tekst}\n\n"
-        f"Vraag van de gebruiker: {vraag}{scope_instructie}\n\n"
-        "Schrijf een enkele MySQL SELECT-query die deze vraag beantwoordt. "
+        _formatteer_geschiedenis(geschiedenis or [])
+        + f"Kolommen van de relevante tabellen:\n{kolommen_tekst}\n\n"
+        + f"Voorbeeldvragen met bijbehorende SQL:\n{voorbeelden_tekst}\n\n"
+        + f"Vraag van de gebruiker: {vraag}{scope_instructie}\n\n"
+        "Schrijf een enkele MySQL SELECT-query die deze vraag beantwoordt. Houd "
+        "rekening met eerdere berichten in dit gesprek als de vraag daarnaar "
+        "verwijst (bijvoorbeeld met 'en vorige maand?' of 'en zijn adres?'). "
         "Antwoord UITSLUITEND met de SQL-query, zonder uitleg en zonder "
         "markdown-fences."
     )
 
 
-def _antwoord_prompt(vraag: str, kolomnamen: list[str], rijen: list[tuple]) -> str:
+def _sql_herkansing_prompt(
+    vraag: str,
+    kolommen,
+    voorbeeldvragen,
+    klant_id: int | None,
+    geschiedenis: list[tuple[str, str]] | None,
+    vorige_sql: str,
+    afkeuringsreden: str,
+) -> str:
+    return (
+        _sql_generatie_prompt(vraag, kolommen, voorbeeldvragen, klant_id, geschiedenis)
+        + f"\n\nJe vorige antwoord was geen geldige query en is afgekeurd:\n{vorige_sql}\n\n"
+        + f"Reden van afkeuring: {afkeuringsreden}\n\n"
+        "Schrijf een nieuwe, geldige enkele MySQL SELECT-query die de vraag alsnog "
+        "beantwoordt. Antwoord opnieuw UITSLUITEND met de SQL-query, zonder uitleg en "
+        "zonder markdown-fences."
+    )
+
+
+def _antwoord_prompt(
+    vraag: str,
+    kolomnamen: list[str],
+    rijen: list[tuple],
+    geschiedenis: list[tuple[str, str]] | None = None,
+) -> str:
     rijen_als_dicts = [dict(zip(kolomnamen, rij)) for rij in rijen]
     data_json = json.dumps(rijen_als_dicts, default=str, ensure_ascii=False)
     return (
-        f"Vraag van de gebruiker: {vraag}\n\n"
-        f"Queryresultaat (kolommen: {kolomnamen}):\n{data_json}\n\n"
+        _formatteer_geschiedenis(geschiedenis or [])
+        + f"Vraag van de gebruiker: {vraag}\n\n"
+        + f"Queryresultaat (kolommen: {kolomnamen}):\n{data_json}\n\n"
         "Antwoord UITSLUITEND met geldige JSON, zonder markdown-fences, in dit "
         'formaat: {"tekst": "<antwoord in lopende tekst>", "tabel": true of '
-        "false (toon het resultaat als tabel), \"grafiek\": null of "
+        'false (toon het resultaat als tabel), "grafiek": null of '
         '{"labels": [...], "waarden": [...], "eenheid": "<eenheid>"} (alleen '
         "vullen bij een vraag over een reeks/trend in de tijd)."
     )

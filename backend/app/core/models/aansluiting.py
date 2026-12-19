@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Column, Integer, Numeric, String, ForeignKey, Enum
+from sqlalchemy import Column, Integer, Numeric, String, Boolean, ForeignKey, Enum
 from sqlalchemy.orm import relationship
 
 from app.core.db import Base
@@ -21,6 +21,9 @@ class Aansluiting(Base):
     # Aansluitcapaciteit: kW bij elektriciteit, m3/uur bij gas (eenheid volgt uit `type`).
     capaciteit = Column(Numeric(10, 2), nullable=True)
     adres = Column(String(255), nullable=True)
+    # Alleen relevant bij type 'elektriciteit'; bepaalt of er teruglevering kan zijn.
+    heeft_zonnepanelen = Column(Boolean, default=False, nullable=False)
+    heeft_thuisbatterij = Column(Boolean, default=False, nullable=False)
 
     contract = relationship("Contract", back_populates="aansluitingen")
     metingen = relationship("Meting", back_populates="aansluiting", cascade="all, delete-orphan")

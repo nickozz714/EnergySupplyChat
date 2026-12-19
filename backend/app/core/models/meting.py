@@ -13,6 +13,11 @@ class Granulariteit(str, enum.Enum):
     jaar = "jaar"
 
 
+class MetingRichting(str, enum.Enum):
+    verbruik = "verbruik"
+    teruglevering = "teruglevering"
+
+
 class Meting(Base):
     __tablename__ = "meting"
 
@@ -22,5 +27,11 @@ class Meting(Base):
     waarde = Column(Float, nullable=False)
     eenheid = Column(String(10), nullable=False, default="kWh")
     granulariteit = Column(Enum(Granulariteit), nullable=False)
+    # 'verbruik' (afname) of 'teruglevering' (opwek die wordt teruggeleverd aan het net).
+    richting = Column(Enum(MetingRichting), default=MetingRichting.verbruik, nullable=False)
+    # Het tarief dat op het meettijdstip gold, zodat kosten/vergoeding te berekenen zijn.
+    # Alleen gevuld bij kwartier-granulariteit (tarief wisselt per kwartier bij dynamische contracten).
+    tarief_id = Column(Integer, ForeignKey("tarief.id"), nullable=True)
 
     aansluiting = relationship("Aansluiting", back_populates="metingen")
+    tarief = relationship("Tarief")
