@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0,<2.1
+pymysql
+pydantic>=2
+pydantic-settings
+anthropic
+mcp
+python-dotenv
+pytest
