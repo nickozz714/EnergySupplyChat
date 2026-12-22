@@ -1,6 +1,6 @@
 """SQL safety check (ENER-7, Core/Components).
 
-Harde regel uit ARCHITECTUUR.md: een door de chat-agent gegenereerde query
+Harde regel uit ARCHITECTURE.md: een door de chat-agent gegenereerde query
 wordt nooit rechtstreeks uitgevoerd. Deze controle staat dat alleen toe als de
 query (1) een enkel statement is, (2) met SELECT begint, (3) geen DDL/DML-
 trefwoorden bevat, en (4) een LIMIT heeft (anders wordt die afgedwongen).

@@ -1,7 +1,7 @@
 """Chat-agent-service (Core/Services).
 
 Beantwoordt een natuurlijke-taalvraag via de txt-to-sql pipeline uit
-ARCHITECTUUR.md: (1) relevante tabellen kiezen op basis van metadata,
+ARCHITECTURE.md: (1) relevante tabellen kiezen op basis van metadata,
 (2) ColumnMetadata + ExampleQuestion van die tabellen ophalen, (3) een
 SELECT-query laten genereren, (4) die query door de SQL-veiligheidscontrole
 halen, (5) uitvoeren via de Repository met een read-only databasepad, (6) het

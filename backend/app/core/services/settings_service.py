@@ -1,4 +1,4 @@
-"""Settings service (Core/Services), zie ARCHITECTUUR.md.
+"""Settings service (Core/Services), zie ARCHITECTURE.md.
 
 Beheert de actieve AgentInstruction en de ExampleQuestion-rijen die de
 chat-agent-pipeline (chat_agent_service) gebruikt, en geeft read-only inzage

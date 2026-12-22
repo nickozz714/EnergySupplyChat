@@ -1,13 +1,13 @@
 # EnergySupplyChat
 
-Prototype medewerkersportaal met AI-chatassistent voor een zakelijke energieleverancier, op mock-data. Dezelfde functionaliteit is ook als MCP-tools bereikbaar.
+Prototype employee portal with an AI chat assistant for a business energy supplier, built on mock data. The same functionality is also available as MCP tools.
 
-Zie ARCHITECTUUR.md voor de opzet en afspraken.
+See ARCHITECTURE.md for the design and conventions.
 
-## Starten
+## Starting
 ```
 ./start.sh
 ```
 API: http://localhost:8000 (health: /health)
-MCP-server: http://localhost:8001
+MCP server: http://localhost:8001
 Frontend: http://localhost:5173
