@@ -10,58 +10,81 @@ if ! node --version 2>/dev/null | grep -qE '^v(2[0-9]|[3-9][0-9])\.'; then
 fi
 pip install -q -r backend/requirements.txt
 
-# Bij een schone checkout (geen .env) genereren we er een: vaste MySQL-host/poort/database
-# (zie backend/app/core/db.py voor de defaults), en een nieuw, willekeurig gegenereerd
-# wachtwoord voor de bestaande database-gebruiker. Dat wachtwoord wordt ook direct op de
-# database zelf gezet (ALTER USER op de eigen sessie, dus geen CREATE USER/GRANT-rechten
-# nodig) zodat .env en de echte database altijd in sync zijn. Staat er al een .env, dan
-# laten we die met rust.
-if [ ! -f .env ]; then
-  echo "Geen .env gevonden: genereer database-wachtwoord en basisconfiguratie..."
-  python3 - <<'PYEOF'
-import os
-import secrets
-import pymysql
+# Twee mogelijke omgevingen voor de database:
+#
+# 1. LabX (of een andere omgeving die de database al kant-en-klaar meegeeft):
+#    herkenbaar aan LabX-eigen env-variabelen (LABX_*) en/of al vooraf gezette
+#    MYSQL_*-variabelen. Daar draait één gedeelde mysql-dienst voor alle
+#    branch-labs tegelijk (met echte data) — die gebruiken we as-is en we
+#    genereren of roteren er NOOIT een wachtwoord voor.
+# 2. Een lokale checkout buiten LabX: geen van die variabelen is gezet, en er
+#    is dus ook geen gedeelde database. Die zetten we zelf op als eigen,
+#    private container (docker-compose.local.yml) met een zelf gegenereerde
+#    gebruikersnaam/wachtwoord — veilig, want die database deelt niemand anders.
+if [ -n "${LABX_LAB_URL:-}" ] || [ -n "${LABX_BRANCH:-}" ] || [ -n "${MYSQL_HOST:-}${MYSQL_USER:-}${MYSQL_PASSWORD:-}" ]; then
+  echo "Omgeving met kant-en-klare database gedetecteerd (LabX en/of vooraf gezette MYSQL_*-variabelen)."
+  echo "Gebruik die configuratie as-is; er wordt geen wachtwoord gegenereerd of gewijzigd."
+  export MYSQL_HOST="${MYSQL_HOST:-mysql}"
+  export MYSQL_PORT="${MYSQL_PORT:-3306}"
+  export MYSQL_USER="${MYSQL_USER:-app}"
+  export MYSQL_PASSWORD="${MYSQL_PASSWORD:-app_wachtwoord}"
+  export MYSQL_DATABASE="${MYSQL_DATABASE:-energysupplychat}"
+  export MYSQL_READONLY_USER="${MYSQL_READONLY_USER:-$MYSQL_USER}"
+  export MYSQL_READONLY_PASSWORD="${MYSQL_READONLY_PASSWORD:-$MYSQL_PASSWORD}"
+else
+  if [ -f .env ]; then
+    echo "Lokale .env gevonden: hergebruik de bestaande (eigen) database-configuratie."
+    set -a
+    source .env
+    set +a
+  else
+    echo "Lokale ontwikkelomgeving zonder .env: zet een eigen, private database op via docker-compose.local.yml..."
+    if ! command -v docker >/dev/null 2>&1; then
+      echo "Docker is nodig om lokaal een database op te zetten (zie docker-compose.local.yml)." >&2
+      echo "Installeer Docker, of vul zelf .env in (zie .env.example) met je eigen database." >&2
+      exit 1
+    fi
 
-host = os.environ.get("MYSQL_HOST", "mysql")
-port = int(os.environ.get("MYSQL_PORT", "3306"))
-user = os.environ.get("MYSQL_USER", "app")
-database = os.environ.get("MYSQL_DATABASE", "energysupplychat")
-default_password = os.environ.get("MYSQL_PASSWORD", "app_wachtwoord")
+    export MYSQL_HOST=127.0.0.1
+    export MYSQL_PORT=3306
+    export MYSQL_USER=app
+    export MYSQL_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+    export MYSQL_DATABASE=energysupplychat
+    export MYSQL_READONLY_USER="$MYSQL_USER"
+    export MYSQL_READONLY_PASSWORD="$MYSQL_PASSWORD"
 
-new_password = secrets.token_hex(16)
+    cat > .env <<ENVEOF
+# Automatisch gegenereerd door start.sh: eigen, private lokale database (buiten
+# LabX), opgezet via docker-compose.local.yml. Zie .env.example voor uitleg.
+MYSQL_HOST=$MYSQL_HOST
+MYSQL_PORT=$MYSQL_PORT
+MYSQL_USER=$MYSQL_USER
+MYSQL_PASSWORD=$MYSQL_PASSWORD
+MYSQL_DATABASE=$MYSQL_DATABASE
+MYSQL_READONLY_USER=$MYSQL_READONLY_USER
+MYSQL_READONLY_PASSWORD=$MYSQL_READONLY_PASSWORD
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=
+ENVEOF
+    echo ".env aangemaakt met een nieuw gegenereerd database-wachtwoord."
+  fi
+
+  docker compose -f docker-compose.local.yml up -d
+
+  echo "Wachten tot de lokale database klaar is..."
+  for i in $(seq 1 30); do
+    if python3 -c "
+import pymysql, sys
 try:
-    conn = pymysql.connect(host=host, port=port, user=user, password=default_password, connect_timeout=5)
-    with conn.cursor() as cur:
-        cur.execute("ALTER USER USER() IDENTIFIED BY %s", (new_password,))
-    conn.commit()
-    conn.close()
-    print(f"Database-wachtwoord voor '{user}' gegenereerd en toegepast.")
-except Exception as exc:
-    print(f"Kon wachtwoord niet roteren ({exc}); val terug op het bestaande wachtwoord.")
-    new_password = default_password
-
-with open(".env", "w") as fh:
-    fh.write(
-        "# Automatisch gegenereerd door start.sh bij de eerste start.\n"
-        "# Zie .env.example voor uitleg per variabele.\n"
-        f"MYSQL_HOST={host}\n"
-        f"MYSQL_PORT={port}\n"
-        f"MYSQL_USER={user}\n"
-        f"MYSQL_PASSWORD={new_password}\n"
-        f"MYSQL_DATABASE={database}\n"
-        f"MYSQL_READONLY_USER={user}\n"
-        f"MYSQL_READONLY_PASSWORD={new_password}\n"
-        "ANTHROPIC_API_KEY=\n"
-        "ANTHROPIC_MODEL=\n"
-    )
-print(".env aangemaakt.")
-PYEOF
+    pymysql.connect(host='$MYSQL_HOST', port=$MYSQL_PORT, user='$MYSQL_USER', password='$MYSQL_PASSWORD', database='$MYSQL_DATABASE', connect_timeout=2).close()
+except Exception:
+    sys.exit(1)
+"; then
+      break
+    fi
+    sleep 2
+  done
 fi
-
-set -a
-source .env
-set +a
 
 echo "Database aanmaken/seeden indien nodig..."
 (cd backend && python scripts/seed_data.py)

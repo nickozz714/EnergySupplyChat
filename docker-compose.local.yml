@@ -1,0 +1,25 @@
+# Alleen voor lokaal gebruik BUITEN LabX. Binnen een LabX-lab draait de gedeelde
+# mysql-dienst van het cluster al (vaste hostnaam "mysql"); dit bestand wordt
+# daar niet gebruikt en start.sh slaat het dan ook over (zie start.sh).
+#
+# Een lokale ontwikkelaar heeft geen gedeelde database beschikbaar en heeft dus
+# een eigen, private MySQL nodig. start.sh start deze service zelf (via
+# `docker compose -f docker-compose.local.yml up -d`) met een zelf gegenereerde
+# gebruikersnaam/wachtwoord (zie .env), en laat het officiële mysql-image bij de
+# eerste start de database + gebruiker aanmaken aan de hand van die variabelen.
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "${MYSQL_PORT}:3306"
+    volumes:
+      - energysupplychat_mysql_data:/var/lib/mysql
+
+volumes:
+  energysupplychat_mysql_data:
