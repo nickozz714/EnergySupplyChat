@@ -1,9 +1,10 @@
 # EnergySupplyChat
 
-Lees eerst `ARCHITECTUUR.md`. Daar staat hoe dit project in elkaar zit: de lagen, wat waar
-hoort, de naamgeving en hoe je toetst en start. Bouw naar die afspraken.
+Read `ARCHITECTURE.md` first. It describes how this project is put together: the layers,
+what belongs where, the naming conventions, and how to test and run it. Build to those
+conventions.
 
-- Past een wens niet in de opzet, pas dan niet stilzwijgend de opzet aan: zet het op het
-  ticket en leg het voor.
-- Verandert de opzet met instemming, werk dan `ARCHITECTUUR.md` in dezelfde wijziging bij.
-- Een ticket is af als de acceptatiecriteria aantoonbaar gehaald zijn, niet eerder.
+- If a request doesn't fit the design, don't silently change the design: raise it on the
+  ticket and put it up for discussion.
+- If the design changes with agreement, update `ARCHITECTURE.md` in the same change.
+- A ticket is done once the acceptance criteria are demonstrably met, not before.
