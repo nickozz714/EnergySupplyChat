@@ -1,15 +1,15 @@
 from fastapi import APIRouter
 
-from app.core.schemas.chat import ChatAntwoord, ChatVraag
+from app.core.schemas.chat import ChatAnswer, ChatQuestion
 from app.core.services import chat_agent_service
 
 router = APIRouter()
 
 
-@router.post("/chat", response_model=ChatAntwoord)
-def stel_vraag(chatvraag: ChatVraag):
-    return chat_agent_service.verwerk_chatvraag(
-        vraag=chatvraag.vraag,
-        sessie_id=chatvraag.sessie_id,
-        klant_id=chatvraag.klant_id,
+@router.post("/chat", response_model=ChatAnswer)
+def ask_question(chat_question: ChatQuestion):
+    return chat_agent_service.process_chat_question(
+        question=chat_question.question,
+        session_id=chat_question.session_id,
+        customer_id=chat_question.customer_id,
     )

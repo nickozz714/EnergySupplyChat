@@ -7,14 +7,14 @@ from app.core.db import Base
 
 
 class ContractStatus(str, enum.Enum):
-    actief = "actief"
-    beeindigd = "beeindigd"
-    opgezegd = "opgezegd"
+    active = "active"
+    ended = "ended"
+    cancelled = "cancelled"
 
 
 class ContractType(str, enum.Enum):
-    vast = "vast"
-    dynamisch = "dynamisch"
+    fixed = "fixed"
+    dynamic = "dynamic"
 
 
 class Contract(Base):
@@ -22,12 +22,12 @@ class Contract(Base):
 
     id = Column(Integer, primary_key=True)
     account_id = Column(Integer, ForeignKey("account.id"), nullable=False)
-    contractnummer = Column(String(50), unique=True, nullable=False)
-    type = Column(Enum(ContractType), default=ContractType.vast, nullable=False)
-    startdatum = Column(Date, nullable=False)
-    einddatum = Column(Date, nullable=True)
-    status = Column(Enum(ContractStatus), default=ContractStatus.actief, nullable=False)
+    contract_number = Column(String(50), unique=True, nullable=False)
+    type = Column(Enum(ContractType), default=ContractType.fixed, nullable=False)
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=True)
+    status = Column(Enum(ContractStatus), default=ContractStatus.active, nullable=False)
 
-    account = relationship("Account", back_populates="contracten")
-    aansluitingen = relationship("Aansluiting", back_populates="contract", cascade="all, delete-orphan")
-    facturen = relationship("Factuur", back_populates="contract")
+    account = relationship("Account", back_populates="contracts")
+    connections = relationship("Connection", back_populates="contract", cascade="all, delete-orphan")
+    invoices = relationship("Invoice", back_populates="contract")

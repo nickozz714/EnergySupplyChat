@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routers import chat, gezondheid, instellingen, klanten
+from app.api.routers import chat, health, settings, customers
 
 app = FastAPI(title="EnergySupplyChat API")
 
@@ -12,7 +12,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(gezondheid.router)
-app.include_router(klanten.router)
+app.include_router(health.router)
+app.include_router(customers.router)
 app.include_router(chat.router)
-app.include_router(instellingen.router)
+app.include_router(settings.router)

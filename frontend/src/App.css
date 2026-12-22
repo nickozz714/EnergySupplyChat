@@ -233,7 +233,7 @@ a:hover {
   white-space: pre-wrap;
 }
 
-.chat-bericht-gebruiker {
+.chat-bericht-user {
   align-self: flex-end;
   background: var(--ns-dark);
   color: #fff;
@@ -794,19 +794,19 @@ a:hover {
   text-transform: capitalize;
 }
 
-.status-badge-actief,
-.status-badge-betaald {
+.status-badge-active,
+.status-badge-paid {
   background: #cef9f2;
   color: #14716e;
 }
 
-.status-badge-beeindigd {
+.status-badge-ended {
   background: #e8e8ea;
   color: #5a5f6d;
 }
 
-.status-badge-opgezegd,
-.status-badge-te_laat {
+.status-badge-cancelled,
+.status-badge-overdue {
   background: #fbe7e5;
   color: #a8382d;
 }
@@ -842,12 +842,12 @@ a:hover {
   text-transform: capitalize;
 }
 
-.contract-type-badge-vast {
+.contract-type-badge-fixed {
   background: #e4ecfb;
   color: var(--ns-blue-900);
 }
 
-.contract-type-badge-dynamisch {
+.contract-type-badge-dynamic {
   background: var(--ns-yellow-100);
   color: #6b4b00;
 }
@@ -1005,7 +1005,7 @@ a:hover {
   background: #fda722;
 }
 
-.aansluiting-type-elektriciteit::before {
+.aansluiting-type-electricity::before {
   background: var(--ns-blue-600);
 }
 

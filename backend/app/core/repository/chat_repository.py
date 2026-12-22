@@ -3,47 +3,47 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.db import ReadOnlySessionLocal
 from app.core.models import (
-    Afzender,
-    AgentInstructie,
-    Contactmoment,
-    ContactmomentBericht,
-    KolomMetadata,
-    TabelMetadata,
-    VoorbeeldVraag,
+    Sender,
+    AgentInstruction,
+    Interaction,
+    InteractionMessage,
+    ColumnMetadata,
+    TableMetadata,
+    ExampleQuestion,
 )
 
 
-def haal_tabel_metadata(session: Session) -> list[TabelMetadata]:
-    return session.query(TabelMetadata).order_by(TabelMetadata.tabelnaam).all()
+def get_table_metadata(session: Session) -> list[TableMetadata]:
+    return session.query(TableMetadata).order_by(TableMetadata.table_name).all()
 
 
-def haal_kolom_metadata_voor_tabellen(session: Session, tabelnamen: list[str]) -> list[KolomMetadata]:
-    if not tabelnamen:
+def get_column_metadata_for_tables(session: Session, table_names: list[str]) -> list[ColumnMetadata]:
+    if not table_names:
         return []
     return (
-        session.query(KolomMetadata)
-        .options(selectinload(KolomMetadata.tabel))
-        .join(TabelMetadata)
-        .filter(TabelMetadata.tabelnaam.in_(tabelnamen))
-        .order_by(TabelMetadata.tabelnaam, KolomMetadata.id)
+        session.query(ColumnMetadata)
+        .options(selectinload(ColumnMetadata.table))
+        .join(TableMetadata)
+        .filter(TableMetadata.table_name.in_(table_names))
+        .order_by(TableMetadata.table_name, ColumnMetadata.id)
         .all()
     )
 
 
-def haal_voorbeeldvragen(session: Session, limiet: int = 10) -> list[VoorbeeldVraag]:
-    return session.query(VoorbeeldVraag).order_by(VoorbeeldVraag.id).limit(limiet).all()
+def get_example_questions(session: Session, limit: int = 10) -> list[ExampleQuestion]:
+    return session.query(ExampleQuestion).order_by(ExampleQuestion.id).limit(limit).all()
 
 
-def haal_actieve_agent_instructie(session: Session) -> AgentInstructie | None:
+def get_active_agent_instruction(session: Session) -> AgentInstruction | None:
     return (
-        session.query(AgentInstructie)
-        .filter(AgentInstructie.actief.is_(True))
-        .order_by(AgentInstructie.id.desc())
+        session.query(AgentInstruction)
+        .filter(AgentInstruction.active.is_(True))
+        .order_by(AgentInstruction.id.desc())
         .first()
     )
 
 
-def voer_veilige_select_uit(sql: str) -> tuple[list[str], list[tuple]]:
+def execute_safe_select(sql: str) -> tuple[list[str], list[tuple]]:
     """Voert een reeds door de SQL-veiligheidscontrole goedgekeurde SELECT uit.
 
     Gebruikt een eigen, niet-pooled read-only sessie (zie app.core.db) zodat
@@ -57,31 +57,31 @@ def voer_veilige_select_uit(sql: str) -> tuple[list[str], list[tuple]]:
         return kolommen, rijen
 
 
-def haal_contactmoment_bij_sessie(session: Session, sessie_id: str) -> Contactmoment | None:
+def get_interaction_by_session(session: Session, session_id: str) -> Interaction | None:
     return (
-        session.query(Contactmoment)
-        .options(selectinload(Contactmoment.berichten))
-        .filter(Contactmoment.sessie_id == sessie_id)
+        session.query(Interaction)
+        .options(selectinload(Interaction.messages))
+        .filter(Interaction.session_id == session_id)
         .one_or_none()
     )
 
 
-def maak_contactmoment(session: Session, sessie_id: str, klant_id: int | None) -> Contactmoment:
-    contactmoment = Contactmoment(sessie_id=sessie_id, klant_id=klant_id)
-    session.add(contactmoment)
+def create_interaction(session: Session, session_id: str, customer_id: int | None) -> Interaction:
+    interaction = Interaction(session_id=session_id, customer_id=customer_id)
+    session.add(interaction)
     session.flush()
-    return contactmoment
+    return interaction
 
 
-def voeg_bericht_toe(
-    session: Session, contactmoment: Contactmoment, afzender: Afzender, tekst: str
-) -> ContactmomentBericht:
-    bericht = ContactmomentBericht(contactmoment_id=contactmoment.id, afzender=afzender, tekst=tekst)
-    session.add(bericht)
+def add_message(
+    session: Session, interaction: Interaction, sender: Sender, text: str
+) -> InteractionMessage:
+    message = InteractionMessage(interaction_id=interaction.id, sender=sender, text=text)
+    session.add(message)
     session.flush()
-    return bericht
+    return message
 
 
-def werk_samenvatting_bij(session: Session, contactmoment: Contactmoment, samenvatting: str) -> None:
-    contactmoment.samenvatting = samenvatting
+def update_summary(session: Session, interaction: Interaction, summary: str) -> None:
+    interaction.summary = summary
     session.flush()

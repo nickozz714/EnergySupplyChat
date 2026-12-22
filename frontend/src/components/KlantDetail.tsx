@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { haalAansluitingMetingen, haalContactmomentBerichten, haalKlantDetail } from '../api/klanten'
+import { haalAansluitingMetingen, haalContactmomentBerichten, haalKlantDetail } from '../api/customers'
 import type {
-  AansluitingOverzicht,
-  ContactmomentBericht,
-  ContactmomentOverzicht,
-  KlantOverzicht,
-  MetingOverzicht,
-} from '../types/klant'
+  ConnectionOverview,
+  InteractionMessage,
+  InteractionOverview,
+  CustomerOverview,
+  ReadingOverview,
+} from '../types/customer'
 import ChatPaneel from './ChatPaneel'
 import StaafGrafiek from './StaafGrafiek'
 
@@ -16,7 +16,7 @@ interface Props {
 }
 
 function KlantDetail({ klantId, onTerug }: Props) {
-  const [klant, setKlant] = useState<KlantOverzicht | null>(null)
+  const [klant, setKlant] = useState<CustomerOverview | null>(null)
   const [laden, setLaden] = useState(true)
   const [fout, setFout] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(false)
@@ -93,29 +93,29 @@ function formatTijdstip(waarde: string | null): string {
 }
 
 const SECTOR_LABELS: Record<string, string> = {
-  industrie: 'Industrie',
-  kantoor: 'Kantoor',
+  industry: 'Industrie',
+  office: 'Kantoor',
   retail: 'Retail',
-  logistiek: 'Logistiek',
-  horeca: 'Horeca',
-  agrarisch: 'Agrarisch',
+  logistics: 'Logistiek',
+  hospitality: 'Horeca',
+  agriculture: 'Agrarisch',
 }
 
-function KlantDetailInhoud({ klant, klantId }: { klant: KlantOverzicht; klantId: number }) {
-  const openstaandeFacturen = klant.facturen.filter(
-    (factuur) => factuur.status === 'open' || factuur.status === 'te_laat',
+function KlantDetailInhoud({ klant, klantId }: { klant: CustomerOverview; klantId: number }) {
+  const openstaandeFacturen = klant.invoices.filter(
+    (factuur) => factuur.status === 'open' || factuur.status === 'overdue',
   )
-  const recenteContactmomenten = [...klant.contactmomenten]
-    .sort((a, b) => (b.aangemaakt_op ?? '').localeCompare(a.aangemaakt_op ?? ''))
+  const recenteContactmomenten = [...klant.interactions]
+    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
     .slice(0, 5)
 
   return (
     <div>
       <div className="klant-header">
-        <h1>{klant.naam}</h1>
+        <h1>{klant.name}</h1>
         <p>
-          {klant.kvk_nummer ?? 'onbekend KvK-nummer'} — {klant.adres ?? 'geen adres bekend'}
-          {klant.plaats ? ` (${klant.plaats}${klant.provincie ? ', ' + klant.provincie : ''})` : ''}
+          {klant.chamber_of_commerce_number ?? 'onbekend KvK-nummer'} — {klant.address ?? 'geen adres bekend'}
+          {klant.city ? ` (${klant.city}${klant.province ? ', ' + klant.province : ''})` : ''}
         </p>
         <div className="klant-sector-rij">
           <span className="sector-badge">{SECTOR_LABELS[klant.sector] ?? klant.sector}</span>
@@ -127,14 +127,14 @@ function KlantDetailInhoud({ klant, klantId }: { klant: KlantOverzicht; klantId:
         {klant.accounts.length === 0 && <p className="leeg-bericht">Geen accounts bekend.</p>}
         {klant.accounts.map((account) => (
           <div key={account.id} className="account-kaart">
-            <h3>{account.naam}</h3>
-            {account.contracten.length === 0 && (
+            <h3>{account.name}</h3>
+            {account.contracts.length === 0 && (
               <p className="leeg-bericht">Geen contracten bekend.</p>
             )}
-            {account.contracten.map((contract) => (
+            {account.contracts.map((contract) => (
               <div key={contract.id} className="contract-blok">
                 <div className="contract-kop">
-                  <span>Contract {contract.contractnummer}</span>
+                  <span>Contract {contract.contract_number}</span>
                   <span className={`contract-type-badge contract-type-badge-${contract.type}`}>
                     {contract.type}
                   </span>
@@ -142,12 +142,12 @@ function KlantDetailInhoud({ klant, klantId }: { klant: KlantOverzicht; klantId:
                     {contract.status}
                   </span>
                   <span className="contract-periode">
-                    {contract.startdatum}
-                    {contract.einddatum ? ` t/m ${contract.einddatum}` : ' (doorlopend)'}
+                    {contract.start_date}
+                    {contract.end_date ? ` t/m ${contract.end_date}` : ' (doorlopend)'}
                   </span>
                 </div>
                 <ul className="aansluitingen-lijst">
-                  {contract.aansluitingen.map((aansluiting) => (
+                  {contract.connections.map((aansluiting) => (
                     <AansluitingRij key={aansluiting.id} klantId={klantId} aansluiting={aansluiting} />
                   ))}
                 </ul>
@@ -166,10 +166,10 @@ function KlantDetailInhoud({ klant, klantId }: { klant: KlantOverzicht; klantId:
             {openstaandeFacturen.map((factuur) => (
               <li key={factuur.id} className="factuur-item">
                 <span>
-                  {factuur.factuurnummer} ({factuur.periode_van} t/m {factuur.periode_tot})
+                  {factuur.invoice_number} ({factuur.period_from} t/m {factuur.period_to})
                 </span>
                 <span className="factuur-bedrag">
-                  &euro;{formatBedrag(factuur.bedrag)}
+                  &euro;{formatBedrag(factuur.amount)}
                 </span>
                 <span className={`status-badge status-badge-${factuur.status}`}>
                   {factuur.status}
@@ -196,9 +196,9 @@ function KlantDetailInhoud({ klant, klantId }: { klant: KlantOverzicht; klantId:
   )
 }
 
-function AansluitingRij({ klantId, aansluiting }: { klantId: number; aansluiting: AansluitingOverzicht }) {
+function AansluitingRij({ klantId, aansluiting }: { klantId: number; aansluiting: ConnectionOverview }) {
   const [open, setOpen] = useState(false)
-  const [metingen, setMetingen] = useState<MetingOverzicht[] | null>(null)
+  const [metingen, setMetingen] = useState<ReadingOverview[] | null>(null)
   const [laden, setLaden] = useState(false)
   const [fout, setFout] = useState<string | null>(null)
 
@@ -223,20 +223,20 @@ function AansluitingRij({ klantId, aansluiting }: { klantId: number; aansluiting
         </span>
         <span className="aansluiting-ean">{aansluiting.ean_code}</span>
         <span>
-          {formatGetal(aansluiting.metingen_samenvatting.totaal_verbruik)}{' '}
-          {aansluiting.metingen_samenvatting.eenheid} over{' '}
-          {aansluiting.metingen_samenvatting.aantal_metingen} metingen
+          {formatGetal(aansluiting.reading_summary.total_consumption)}{' '}
+          {aansluiting.reading_summary.unit} over{' '}
+          {aansluiting.reading_summary.reading_count} metingen
         </span>
         <button type="button" className="metingen-toon-knop" onClick={toggel}>
           {open ? 'Verberg metingen' : 'Toon metingen'}
         </button>
       </div>
-      {(aansluiting.heeft_zonnepanelen || aansluiting.heeft_thuisbatterij) && (
+      {(aansluiting.has_solar_panels || aansluiting.has_home_battery) && (
         <div className="duurzaam-badges">
-          {aansluiting.heeft_zonnepanelen && (
+          {aansluiting.has_solar_panels && (
             <span className="duurzaam-badge duurzaam-badge-zon">☀ Zonnepanelen</span>
           )}
-          {aansluiting.heeft_thuisbatterij && (
+          {aansluiting.has_home_battery && (
             <span className="duurzaam-badge duurzaam-badge-batterij">🔋 Batterij</span>
           )}
         </div>
@@ -252,9 +252,9 @@ function AansluitingRij({ klantId, aansluiting }: { klantId: number; aansluiting
           {metingen && metingen.length === 0 && <p className="leeg-bericht">Geen metingen bekend.</p>}
           {metingen && metingen.length > 0 && (
             <StaafGrafiek
-              labels={metingen.map((m) => formatTijdstip(m.tijdstip))}
-              waarden={metingen.map((m) => Number(m.waarde))}
-              eenheid={metingen[0].eenheid}
+              labels={metingen.map((m) => formatTijdstip(m.timestamp))}
+              waarden={metingen.map((m) => Number(m.value))}
+              eenheid={metingen[0].unit}
             />
           )}
         </div>
@@ -268,10 +268,10 @@ function ContactmomentRij({
   contactmoment,
 }: {
   klantId: number
-  contactmoment: ContactmomentOverzicht
+  contactmoment: InteractionOverview
 }) {
   const [open, setOpen] = useState(false)
-  const [berichten, setBerichten] = useState<ContactmomentBericht[] | null>(null)
+  const [berichten, setBerichten] = useState<InteractionMessage[] | null>(null)
   const [laden, setLaden] = useState(false)
   const [fout, setFout] = useState<string | null>(null)
 
@@ -291,11 +291,11 @@ function ContactmomentRij({
   return (
     <li className="contactmoment-item">
       <button type="button" className="contactmoment-rij-knop" onClick={toggel} aria-expanded={open}>
-        <span className="contactmoment-datum">{formatTijdstip(contactmoment.aangemaakt_op)}</span>
+        <span className="contactmoment-datum">{formatTijdstip(contactmoment.created_at)}</span>
         <span className="contactmoment-samenvatting">
-          {contactmoment.samenvatting ?? 'geen samenvatting'}
+          {contactmoment.summary ?? 'geen samenvatting'}
         </span>
-        <span className="contactmoment-aantal">{contactmoment.aantal_berichten} berichten</span>
+        <span className="contactmoment-aantal">{contactmoment.message_count} berichten</span>
       </button>
       {open && (
         <div className="contactmoment-berichten">
@@ -306,8 +306,8 @@ function ContactmomentRij({
             </p>
           )}
           {berichten?.map((bericht, i) => (
-            <div key={i} className={`chat-bericht chat-bericht-${bericht.afzender}`}>
-              <p>{bericht.tekst}</p>
+            <div key={i} className={`chat-bericht chat-bericht-${bericht.sender}`}>
+              <p>{bericht.text}</p>
             </div>
           ))}
         </div>

@@ -3,68 +3,68 @@ import uuid
 
 from mcp.server.mcpserver import MCPServer
 
-from app.core.schemas.chat import ChatAntwoord
-from app.core.schemas.instellingen import AgentInstructieSchema, VoorbeeldVraagSchema
-from app.core.schemas.klant import KlantOverzicht, KlantSamenvatting
-from app.core.services import chat_agent_service, instellingen_service, klant_service
+from app.core.schemas.chat import ChatAnswer
+from app.core.schemas.settings import AgentInstructionSchema, ExampleQuestionSchema
+from app.core.schemas.customer import CustomerOverview, CustomerSummary
+from app.core.services import chat_agent_service, settings_service, customer_service
 
 mcp_server = MCPServer("EnergySupplyChat")
 
 
 @mcp_server.tool()
-def zoek_klanten(naam: str | None = None) -> list[KlantSamenvatting]:
+def search_customers(name: str | None = None) -> list[CustomerSummary]:
     """Zoek klanten, optioneel gefilterd op (een deel van) de naam."""
-    return klant_service.list_klanten(naam=naam)
+    return customer_service.list_customers(name=name)
 
 
 @mcp_server.tool()
-def klant_detail(klant_id: int) -> KlantOverzicht | None:
+def customer_detail(customer_id: int) -> CustomerOverview | None:
     """Haal het volledige klantoverzicht op (accounts, contracten, aansluitingen,
     facturen en contactmomenten) voor één klant."""
-    return klant_service.get_klant_overzicht(klant_id)
+    return customer_service.get_customer_overview(customer_id)
 
 
 @mcp_server.tool()
-def stel_vraag(vraag: str, klant_id: int | None = None) -> ChatAntwoord:
+def ask_question(question: str, customer_id: int | None = None) -> ChatAnswer:
     """Stel een vraag aan de chat-agent. Wordt, net als via de API, vastgelegd
-    als Contactmoment voor de (nieuw aangemaakte) sessie van deze aanroep."""
-    return chat_agent_service.verwerk_chatvraag(
-        vraag=vraag,
-        sessie_id=str(uuid.uuid4()),
-        klant_id=klant_id,
+    als Interaction voor de (nieuw aangemaakte) sessie van deze aanroep."""
+    return chat_agent_service.process_chat_question(
+        question=question,
+        session_id=str(uuid.uuid4()),
+        customer_id=customer_id,
     )
 
 
 @mcp_server.tool()
-def haal_agent_instructie() -> AgentInstructieSchema | None:
-    """Haal de huidige actieve AgentInstructie op (systeeminstructie van de chat-agent)."""
-    return instellingen_service.haal_agent_instructie()
+def get_agent_instruction() -> AgentInstructionSchema | None:
+    """Haal de huidige actieve AgentInstruction op (systeeminstructie van de chat-agent)."""
+    return settings_service.get_agent_instruction()
 
 
 @mcp_server.tool()
-def wijzig_agent_instructie(instructie: str) -> AgentInstructieSchema:
-    """Wijzig de actieve AgentInstructie. Wordt direct gebruikt bij de
+def update_agent_instruction(instruction: str) -> AgentInstructionSchema:
+    """Wijzig de actieve AgentInstruction. Wordt direct gebruikt bij de
     eerstvolgende chatvraag (via API én via MCP), zonder herstart. Een lege
     instructie wordt geweigerd."""
-    return instellingen_service.wijzig_agent_instructie(instructie)
+    return settings_service.update_agent_instruction(instruction)
 
 
 @mcp_server.tool()
-def haal_voorbeeldvragen() -> list[VoorbeeldVraagSchema]:
-    """Haal alle VoorbeeldVraag-rijen op (few-shot voorbeelden voor de chat-agent)."""
-    return instellingen_service.haal_voorbeeldvragen()
+def get_example_questions() -> list[ExampleQuestionSchema]:
+    """Haal alle ExampleQuestion-rijen op (few-shot voorbeelden voor de chat-agent)."""
+    return settings_service.get_example_questions()
 
 
 @mcp_server.tool()
-def voeg_voorbeeldvraag_toe(vraag: str, voorbeeld_sql: str) -> VoorbeeldVraagSchema:
-    """Voeg een nieuwe VoorbeeldVraag (vraag + bijbehorende voorbeeld-SQL) toe."""
-    return instellingen_service.voeg_voorbeeldvraag_toe(vraag, voorbeeld_sql)
+def add_example_question(question: str, example_sql: str) -> ExampleQuestionSchema:
+    """Voeg een nieuwe ExampleQuestion (vraag + bijbehorende voorbeeld-SQL) toe."""
+    return settings_service.add_example_question(question, example_sql)
 
 
 @mcp_server.tool()
-def verwijder_voorbeeldvraag(voorbeeldvraag_id: int) -> bool:
-    """Verwijder een VoorbeeldVraag op id. Geeft False terug als die niet bestond."""
-    return instellingen_service.verwijder_voorbeeldvraag(voorbeeldvraag_id)
+def delete_example_question(example_question_id: int) -> bool:
+    """Verwijder een ExampleQuestion op id. Geeft False terug als die niet bestond."""
+    return settings_service.delete_example_question(example_question_id)
 
 
 if __name__ == "__main__":

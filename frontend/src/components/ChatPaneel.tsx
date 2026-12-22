@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { stelVraag } from '../api/chat'
-import type { ChatBericht } from '../types/chat'
+import type { ChatMessage } from '../types/chat'
 import ResultaatTabel from './ResultaatTabel'
 import StaafGrafiek from './StaafGrafiek'
 
@@ -12,7 +12,7 @@ interface Props {
 
 function ChatPaneel({ titel, klantId, volledigeHoogte }: Props) {
   const [sessieId] = useState(() => crypto.randomUUID())
-  const [berichten, setBerichten] = useState<ChatBericht[]>([])
+  const [berichten, setBerichten] = useState<ChatMessage[]>([])
   const [vraag, setVraag] = useState('')
   const [bezig, setBezig] = useState(false)
   const [fout, setFout] = useState<string | null>(null)
@@ -22,7 +22,7 @@ function ChatPaneel({ titel, klantId, volledigeHoogte }: Props) {
     const huidigeVraag = vraag.trim()
     if (!huidigeVraag || bezig) return
 
-    setBerichten((prev) => [...prev, { afzender: 'gebruiker', tekst: huidigeVraag }])
+    setBerichten((prev) => [...prev, { sender: 'user', text: huidigeVraag }])
     setVraag('')
     setBezig(true)
     setFout(null)
@@ -32,10 +32,10 @@ function ChatPaneel({ titel, klantId, volledigeHoogte }: Props) {
       setBerichten((prev) => [
         ...prev,
         {
-          afzender: 'agent',
-          tekst: antwoord.tekst,
-          tabel: antwoord.tabel,
-          grafiek: antwoord.grafiek,
+          sender: 'agent',
+          text: antwoord.text,
+          table: antwoord.table,
+          chart: antwoord.chart,
         },
       ])
     } catch (err) {
@@ -69,14 +69,14 @@ function ChatPaneel({ titel, klantId, volledigeHoogte }: Props) {
           </div>
         )}
         {berichten.map((bericht, i) => (
-          <div key={i} className={`chat-bericht chat-bericht-${bericht.afzender}`}>
-            <p>{bericht.tekst}</p>
-            {bericht.tabel && bericht.tabel.length > 0 && <ResultaatTabel rijen={bericht.tabel} />}
-            {bericht.grafiek && (
+          <div key={i} className={`chat-bericht chat-bericht-${bericht.sender}`}>
+            <p>{bericht.text}</p>
+            {bericht.table && bericht.table.length > 0 && <ResultaatTabel rijen={bericht.table} />}
+            {bericht.chart && (
               <StaafGrafiek
-                labels={bericht.grafiek.labels}
-                waarden={bericht.grafiek.waarden}
-                eenheid={bericht.grafiek.eenheid}
+                labels={bericht.chart.labels}
+                waarden={bericht.chart.waarden}
+                eenheid={bericht.chart.eenheid}
               />
             )}
           </div>
