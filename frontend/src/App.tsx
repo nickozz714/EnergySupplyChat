@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import './App.css'
-import KlantenLijst from './components/KlantenLijst'
-import KlantDetail from './components/KlantDetail'
-import ChatPaneel from './components/ChatPaneel'
-import InstellingenScherm from './components/InstellingenScherm'
+import CustomerList from './components/CustomerList'
+import CustomerDetail from './components/CustomerDetail'
+import ChatPanel from './components/ChatPanel'
+import SettingsScreen from './components/SettingsScreen'
 
-type Weergave = 'chat' | 'klanten' | 'instellingen'
+type View = 'chat' | 'customers' | 'settings'
 
 function App() {
-  const [weergave, setWeergave] = useState<Weergave>('chat')
-  const [geselecteerdeKlantId, setGeselecteerdeKlantId] = useState<number | null>(null)
+  const [view, setView] = useState<View>('chat')
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null)
 
   return (
     <div className="app">
@@ -18,41 +18,41 @@ function App() {
         <nav className="hoofdnavigatie">
           <button
             type="button"
-            className={weergave === 'chat' ? 'nav-actief' : ''}
-            onClick={() => setWeergave('chat')}
+            className={view === 'chat' ? 'nav-actief' : ''}
+            onClick={() => setView('chat')}
           >
             Algemene chat
           </button>
           <button
             type="button"
-            className={weergave === 'klanten' ? 'nav-actief' : ''}
-            onClick={() => setWeergave('klanten')}
+            className={view === 'customers' ? 'nav-actief' : ''}
+            onClick={() => setView('customers')}
           >
             Klanten
           </button>
           <button
             type="button"
-            className={weergave === 'instellingen' ? 'nav-actief' : ''}
-            onClick={() => setWeergave('instellingen')}
+            className={view === 'settings' ? 'nav-actief' : ''}
+            onClick={() => setView('settings')}
           >
             Instellingen
           </button>
         </nav>
       </header>
 
-      {weergave === 'chat' && <ChatPaneel titel="Vraag over het klantenbestand" volledigeHoogte />}
+      {view === 'chat' && <ChatPanel title="Vraag over het klantenbestand" fullHeight />}
 
-      {weergave === 'klanten' &&
-        (geselecteerdeKlantId === null ? (
-          <KlantenLijst onSelecteer={setGeselecteerdeKlantId} />
+      {view === 'customers' &&
+        (selectedCustomerId === null ? (
+          <CustomerList onSelect={setSelectedCustomerId} />
         ) : (
-          <KlantDetail
-            klantId={geselecteerdeKlantId}
-            onTerug={() => setGeselecteerdeKlantId(null)}
+          <CustomerDetail
+            customerId={selectedCustomerId}
+            onBack={() => setSelectedCustomerId(null)}
           />
         ))}
 
-      {weergave === 'instellingen' && <InstellingenScherm />}
+      {view === 'settings' && <SettingsScreen />}
     </div>
   )
 }
