@@ -6,8 +6,8 @@ from app.core.db import engine
 router = APIRouter()
 
 
-@router.get("/gezondheid")
-def gezondheid():
+@router.get("/health")
+def health():
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
     return {"status": "ok"}

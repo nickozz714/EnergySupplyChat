@@ -1,7 +1,7 @@
 """AI-provider-wrapper (ENER-7, Core/Components).
 
 Abstraheert de aanroep naar een taalmodel achter één simpele interface
-(`vraag(systeem, gebruikersbericht) -> str`), zodat:
+(`ask(system, user_message) -> str`), zodat:
 - services niets van de Anthropic-SDK hoeven te weten;
 - tests een deterministische fake-implementatie kunnen injecteren zonder een
   echte ANTHROPIC_API_KEY (zie backend/tests/core/services/test_chat_agent_service.py).
@@ -19,7 +19,7 @@ DEFAULT_MODEL = "claude-sonnet-5-5"
 class AIProvider:
     """Interface voor een taalmodel-aanroep met systeemprompt + gebruikersbericht."""
 
-    def vraag(self, systeem: str, gebruikersbericht: str) -> str:
+    def ask(self, system: str, user_message: str) -> str:
         raise NotImplementedError
 
 
@@ -30,7 +30,7 @@ class AnthropicProvider(AIProvider):
         self._model = model or os.getenv("ANTHROPIC_MODEL", DEFAULT_MODEL)
         self._client = None
 
-    def _client_of_maak_aan(self):
+    def _get_or_create_client(self):
         if self._client is None:
             import anthropic
 
@@ -43,12 +43,12 @@ class AnthropicProvider(AIProvider):
             self._client = anthropic.Anthropic(api_key=api_key)
         return self._client
 
-    def vraag(self, systeem: str, gebruikersbericht: str) -> str:
-        client = self._client_of_maak_aan()
+    def ask(self, system: str, user_message: str) -> str:
+        client = self._get_or_create_client()
         antwoord = client.messages.create(
             model=self._model,
             max_tokens=1024,
-            system=systeem,
-            messages=[{"role": "user", "content": gebruikersbericht}],
+            system=system,
+            messages=[{"role": "user", "content": user_message}],
         )
         return "".join(blok.text for blok in antwoord.content if blok.type == "text")

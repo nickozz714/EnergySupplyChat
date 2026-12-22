@@ -35,7 +35,7 @@ const NODES: ArchitectuurNodeData[] = [
     kleur: 'api',
     bestand: 'backend/app/api/main.py, backend/app/api/routers/*.py',
     beschrijving:
-      'main.py registreert de routers (gezondheid, klanten, chat, instellingen). Elke router is een dunne HTTP-laag die alleen Core-services aanroept en geen eigen businesslogica bevat.',
+      'main.py registreert de routers (health, customers, chat, settings). Elke router is een dunne HTTP-laag die alleen Core-services aanroept en geen eigen businesslogica bevat.',
   },
   {
     naam: 'MCP server',
@@ -43,7 +43,7 @@ const NODES: ArchitectuurNodeData[] = [
     kleur: 'mcp',
     bestand: 'backend/app/mcp/server.py',
     beschrijving:
-      'Aparte MCP-server (poort 8001) die dezelfde Core-services aanroept als de API — nooit de API zelf — zodat een AI-agent dezelfde functionaliteit krijgt als de webapp (zoek_klanten, klant_detail, stel_vraag, agentinstructie en voorbeeldvragen beheren).',
+      'Aparte MCP-server (poort 8001) die dezelfde Core-services aanroept als de API — nooit de API zelf — zodat een AI-agent dezelfde functionaliteit krijgt als de webapp (search_customers, customer_detail, ask_question, agent-instructie en voorbeeldvragen beheren).',
   },
   {
     naam: 'Core services',
@@ -51,7 +51,7 @@ const NODES: ArchitectuurNodeData[] = [
     kleur: 'services',
     bestand: 'backend/app/core/services/*.py',
     beschrijving:
-      'Businesslogica: klant_service, chat_agent_service, instellingen_service. De enige laag die zowel door de API als door de MCP-server wordt aangeroepen.',
+      'Businesslogica: customer_service, chat_agent_service, settings_service. De enige laag die zowel door de API als door de MCP-server wordt aangeroepen.',
   },
   {
     naam: 'Core componenten',
@@ -59,7 +59,7 @@ const NODES: ArchitectuurNodeData[] = [
     kleur: 'components',
     bestand: 'backend/app/core/components/*.py',
     beschrijving:
-      'Herbruikbare bouwstenen voor de chat-agent: ai_provider.py (LLM-aanroepen), metadata_opzoeker.py (tabel-/kolommetadata), sql_veiligheid.py (valideert door de agent gegenereerde SQL vóór uitvoering).',
+      'Herbruikbare bouwstenen voor de chat-agent: ai_provider.py (LLM-aanroepen), metadata_lookup.py (tabel-/kolommetadata), sql_safety.py (valideert door de agent gegenereerde SQL vóór uitvoering).',
   },
   {
     naam: 'Core repository',
@@ -67,7 +67,7 @@ const NODES: ArchitectuurNodeData[] = [
     kleur: 'repository',
     bestand: 'backend/app/core/repository/*.py',
     beschrijving:
-      'Data-access laag: klant_repository, chat_repository, instellingen_repository. Enige laag die rechtstreeks met SQLAlchemy ORM-sessions werkt en queries bouwt.',
+      'Data-access laag: customer_repository, chat_repository, settings_repository. Enige laag die rechtstreeks met SQLAlchemy ORM-sessions werkt en queries bouwt.',
   },
   {
     naam: 'Core models (ORM)',
@@ -75,7 +75,7 @@ const NODES: ArchitectuurNodeData[] = [
     kleur: 'models',
     bestand: 'backend/app/core/models/*.py',
     beschrijving:
-      'SQLAlchemy-modellen die de databasetabellen definiëren (klant, contract, aansluiting, meting, tarief, factuur, contactmoment, ...).',
+      'SQLAlchemy-modellen die de databasetabellen definiëren (customer, contract, connection, reading, tariff, invoice, interaction, ...).',
   },
   {
     naam: 'MySQL database',

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { haalKlanten } from '../api/klanten'
-import type { KlantSamenvatting } from '../types/klant'
+import { haalKlanten } from '../api/customers'
+import type { CustomerSummary } from '../types/customer'
 
 interface Props {
   onSelecteer: (id: number) => void
 }
 
 function KlantenLijst({ onSelecteer }: Props) {
-  const [klanten, setKlanten] = useState<KlantSamenvatting[]>([])
+  const [klanten, setKlanten] = useState<CustomerSummary[]>([])
   const [laden, setLaden] = useState(true)
   const [fout, setFout] = useState<string | null>(null)
   const [zoekterm, setZoekterm] = useState('')
@@ -53,7 +53,7 @@ function KlantenLijst({ onSelecteer }: Props) {
   }
 
   const gefilterd = klanten.filter((klant) =>
-    klant.naam.toLowerCase().includes(zoekterm.trim().toLowerCase()),
+    klant.name.toLowerCase().includes(zoekterm.trim().toLowerCase()),
   )
 
   return (
@@ -74,8 +74,8 @@ function KlantenLijst({ onSelecteer }: Props) {
           {gefilterd.map((klant) => (
             <li key={klant.id}>
               <button type="button" onClick={() => onSelecteer(klant.id)}>
-                <strong>{klant.naam}</strong>
-                <span>{klant.kvk_nummer ?? 'onbekend KvK-nummer'}</span>
+                <strong>{klant.name}</strong>
+                <span>{klant.chamber_of_commerce_number ?? 'onbekend KvK-nummer'}</span>
               </button>
             </li>
           ))}

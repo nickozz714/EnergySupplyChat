@@ -13,7 +13,7 @@ class _GescripteProvider(AIProvider):
     def __init__(self, antwoorden: list[str]):
         self._antwoorden = list(antwoorden)
 
-    def vraag(self, systeem: str, gebruikersbericht: str) -> str:
+    def ask(self, system: str, user_message: str) -> str:
         return self._antwoorden.pop(0)
 
 
@@ -28,8 +28,8 @@ def test_post_chat_geeft_antwoord_en_legt_contactmoment_vast(monkeypatch):
     _patch_anthropic_provider(
         monkeypatch,
         [
-            json.dumps({"tabellen": ["klant"]}),
-            "SELECT COUNT(*) AS aantal FROM klant",
+            json.dumps({"tabellen": ["customer"]}),
+            "SELECT COUNT(*) AS aantal FROM customer",
             json.dumps({"tekst": "Er zijn klanten.", "tabel": False, "grafiek": None}),
             "Samenvatting via de API.",
         ],
@@ -37,18 +37,18 @@ def test_post_chat_geeft_antwoord_en_legt_contactmoment_vast(monkeypatch):
 
     client = TestClient(app)
     response = client.post(
-        "/chat", json={"vraag": "Hoeveel klanten zijn er?", "sessie_id": sessie_id}
+        "/chat", json={"question": "Hoeveel klanten zijn er?", "session_id": sessie_id}
     )
 
     assert response.status_code == 200
     data = response.json()
-    assert data["tekst"] == "Er zijn klanten."
-    assert data["contactmoment_id"] is not None
+    assert data["text"] == "Er zijn klanten."
+    assert data["interaction_id"] is not None
 
     with SessionLocal() as session:
-        contactmoment = chat_agent_service.chat_repository.haal_contactmoment_bij_sessie(session, sessie_id)
-        assert contactmoment is not None
-        assert len(contactmoment.berichten) == 2
+        interaction = chat_agent_service.chat_repository.get_interaction_by_session(session, sessie_id)
+        assert interaction is not None
+        assert len(interaction.messages) == 2
 
 
 def test_post_chat_met_klant_id_zet_klant_id_op_contactmoment(monkeypatch):
@@ -56,8 +56,8 @@ def test_post_chat_met_klant_id_zet_klant_id_op_contactmoment(monkeypatch):
     _patch_anthropic_provider(
         monkeypatch,
         [
-            json.dumps({"tabellen": ["klant"]}),
-            "SELECT naam FROM klant WHERE id = 3 LIMIT 1",
+            json.dumps({"tabellen": ["customer"]}),
+            "SELECT name FROM customer WHERE id = 3 LIMIT 1",
             json.dumps({"tekst": "Dit zijn uw gegevens.", "tabel": False, "grafiek": None}),
             "Samenvatting voor klant 3.",
         ],
@@ -66,11 +66,11 @@ def test_post_chat_met_klant_id_zet_klant_id_op_contactmoment(monkeypatch):
     client = TestClient(app)
     response = client.post(
         "/chat",
-        json={"vraag": "Wat zijn mijn gegevens?", "sessie_id": sessie_id, "klant_id": 3},
+        json={"question": "Wat zijn mijn gegevens?", "session_id": sessie_id, "customer_id": 3},
     )
 
     assert response.status_code == 200
 
     with SessionLocal() as session:
-        contactmoment = chat_agent_service.chat_repository.haal_contactmoment_bij_sessie(session, sessie_id)
-        assert contactmoment.klant_id == 3
+        interaction = chat_agent_service.chat_repository.get_interaction_by_session(session, sessie_id)
+        assert interaction.customer_id == 3

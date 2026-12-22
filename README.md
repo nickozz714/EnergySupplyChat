@@ -8,6 +8,6 @@ Zie ARCHITECTUUR.md voor de opzet en afspraken.
 ```
 ./start.sh
 ```
-API: http://localhost:8000 (health: /gezondheid)
+API: http://localhost:8000 (health: /health)
 MCP-server: http://localhost:8001
 Frontend: http://localhost:5173

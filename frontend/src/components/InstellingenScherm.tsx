@@ -8,8 +8,8 @@ import {
   voegVoorbeeldvraagToe,
   wijzigAgentInstructie,
   wijzigVoorbeeldvraag,
-} from '../api/instellingen'
-import type { TabelMetadata, VoorbeeldVraag, VoorbeeldVraagTestResultaat } from '../types/instellingen'
+} from '../api/settings'
+import type { TableMetadata, ExampleQuestion, ExampleQuestionTestResult } from '../types/settings'
 import ArchitectuurOverzicht from './ArchitectuurOverzicht'
 import DatamodelErd from './DatamodelErd'
 import ResultaatTabel from './ResultaatTabel'
@@ -23,12 +23,12 @@ function InstellingenScherm() {
   const [opslaanFout, setOpslaanFout] = useState<string | null>(null)
   const [opgeslagen, setOpgeslagen] = useState(false)
 
-  const [voorbeeldvragen, setVoorbeeldvragen] = useState<VoorbeeldVraag[]>([])
+  const [voorbeeldvragen, setVoorbeeldvragen] = useState<ExampleQuestion[]>([])
   const [nieuweVraag, setNieuweVraag] = useState('')
   const [nieuweSql, setNieuweSql] = useState('')
   const [vraagFout, setVraagFout] = useState<string | null>(null)
 
-  const [datamodel, setDatamodel] = useState<TabelMetadata[]>([])
+  const [datamodel, setDatamodel] = useState<TableMetadata[]>([])
   const [datamodelFout, setDatamodelFout] = useState<string | null>(null)
 
   useEffect(() => {
@@ -37,7 +37,7 @@ function InstellingenScherm() {
       .then(([huidigeInstructie, vragen, tabellen]) => {
         if (!actief) return
         setInstructieId(huidigeInstructie?.id ?? null)
-        setInstructie(huidigeInstructie?.instructie ?? '')
+        setInstructie(huidigeInstructie?.instruction ?? '')
         setVoorbeeldvragen(vragen)
         setDatamodel(tabellen)
       })
@@ -60,7 +60,7 @@ function InstellingenScherm() {
     try {
       const bijgewerkt = await wijzigAgentInstructie(instructie)
       setInstructieId(bijgewerkt.id)
-      setInstructie(bijgewerkt.instructie)
+      setInstructie(bijgewerkt.instruction)
       setOpgeslagen(true)
     } catch (fout) {
       setOpslaanFout(fout instanceof Error ? fout.message : 'Opslaan is mislukt.')
@@ -91,7 +91,7 @@ function InstellingenScherm() {
     }
   }
 
-  function werkVraagBij(bijgewerkt: VoorbeeldVraag) {
+  function werkVraagBij(bijgewerkt: ExampleQuestion) {
     setVoorbeeldvragen((prev) => prev.map((v) => (v.id === bijgewerkt.id ? bijgewerkt : v)))
   }
 
@@ -209,23 +209,23 @@ function VoorbeeldVraagRij({
   onBijgewerkt,
   onVerwijderen,
 }: {
-  voorbeeldvraag: VoorbeeldVraag
-  onBijgewerkt: (bijgewerkt: VoorbeeldVraag) => void
+  voorbeeldvraag: ExampleQuestion
+  onBijgewerkt: (bijgewerkt: ExampleQuestion) => void
   onVerwijderen: () => void
 }) {
   const [bewerken, setBewerken] = useState(false)
-  const [vraag, setVraag] = useState(voorbeeldvraag.vraag)
-  const [sql, setSql] = useState(voorbeeldvraag.voorbeeld_sql)
+  const [vraag, setVraag] = useState(voorbeeldvraag.question)
+  const [sql, setSql] = useState(voorbeeldvraag.example_sql)
   const [opslaanBezig, setOpslaanBezig] = useState(false)
   const [fout, setFout] = useState<string | null>(null)
 
   const [testBezig, setTestBezig] = useState(false)
-  const [testResultaat, setTestResultaat] = useState<VoorbeeldVraagTestResultaat | null>(null)
+  const [testResultaat, setTestResultaat] = useState<ExampleQuestionTestResult | null>(null)
   const [testFout, setTestFout] = useState<string | null>(null)
 
   function startBewerken() {
-    setVraag(voorbeeldvraag.vraag)
-    setSql(voorbeeldvraag.voorbeeld_sql)
+    setVraag(voorbeeldvraag.question)
+    setSql(voorbeeldvraag.example_sql)
     setFout(null)
     setBewerken(true)
   }
@@ -295,8 +295,8 @@ function VoorbeeldVraagRij({
   return (
     <li className="voorbeeldvraag-item">
       <div className="voorbeeldvraag-inhoud">
-        <strong>{voorbeeldvraag.vraag}</strong>
-        <pre>{voorbeeldvraag.voorbeeld_sql}</pre>
+        <strong>{voorbeeldvraag.question}</strong>
+        <pre>{voorbeeldvraag.example_sql}</pre>
       </div>
       <div className="voorbeeldvraag-acties">
         <button type="button" className="secundaire-knop" onClick={startBewerken}>
@@ -321,7 +321,7 @@ function VoorbeeldVraagRij({
       )}
       {testResultaat && (
         <div className="voorbeeldvraag-testresultaat">
-          <ResultaatTabel rijen={testResultaat.rijen} />
+          <ResultaatTabel rijen={testResultaat.rows} />
         </div>
       )}
     </li>

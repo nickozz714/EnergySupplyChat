@@ -1,19 +1,19 @@
 """Metadata-seed voor de chat-agent (ENER-4).
 
-Vult TabelMetadata/KolomMetadata (schema-beschrijving voor de twee-staps
-opzoeking van de agent), VoorbeeldVraag (few-shot vraag+SQL) en AgentInstructie
-(actieve systeeminstructie) voor de domeintabellen: klant (met geografische
-locatie), account, contract, aansluiting, meting, tarief, factuur,
-contactmoment en contactmoment_bericht. De metadata-tabellen zelf
-(tabel_metadata, kolom_metadata, voorbeeld_vraag, agent_instructie) horen niet
+Vult TableMetadata/ColumnMetadata (schema-beschrijving voor de twee-staps
+opzoeking van de agent), ExampleQuestion (few-shot vraag+SQL) en AgentInstruction
+(actieve systeeminstructie) voor de domeintabellen: customer (met geografische
+locatie), account, contract, connection, reading, tariff, invoice,
+interaction en interaction_message. De metadata-tabellen zelf
+(table_metadata, column_metadata, example_question, agent_instruction) horen niet
 tot de queryable domeindata voor de agent en krijgen daarom geen eigen
-TabelMetadata-rij.
+TableMetadata-rij.
 
 Gebruik:
     python backend/scripts/seed_metadata.py
 
-Veilig om herhaald te draaien: bestaande rijen in TabelMetadata, KolomMetadata,
-VoorbeeldVraag en AgentInstructie worden eerst gewist en daarna opnieuw
+Veilig om herhaald te draaien: bestaande rijen in TableMetadata, ColumnMetadata,
+ExampleQuestion en AgentInstruction worden eerst gewist en daarna opnieuw
 weggeschreven (geen duplicaten, en herdraaien na een tekstverbetering werkt).
 """
 import sys
@@ -23,45 +23,45 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.db import SessionLocal  # noqa: E402
 from app.core.models import (  # noqa: E402
-    AgentInstructie,
-    KolomMetadata,
-    TabelMetadata,
-    VoorbeeldVraag,
+    AgentInstruction,
+    ColumnMetadata,
+    TableMetadata,
+    ExampleQuestion,
 )
 
-# Per tabel: (tabelnaam, doel, [ (kolomnaam, doel, relaties) ])
-# relaties: "PK" voor de primaire sleutel, "FK -> tabel.kolom" voor een foreign
+# Per tabel: (table_name, purpose, [ (column_name, purpose, relations) ])
+# relations: "PK" voor de primaire sleutel, "FK -> tabel.kolom" voor een foreign
 # key, leeg voor een gewone kolom.
-TABELLEN = [
+TABLES = [
     (
-        "klant",
+        "customer",
         "Zakelijke klant (bedrijf) van de energieleverancier. Wortel van de "
-        "hiërarchie klant -> account -> contract -> aansluiting -> meting. "
+        "hiërarchie customer -> account -> contract -> connection -> reading. "
         "Bevat ook de geografische locatie van het hoofdkantoor voor plotting "
         "op kaart en vragen per plaats/provincie.",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
-            ("naam", "Bedrijfsnaam van de klant (varchar(255), verplicht).", ""),
-            ("kvk_nummer", "KvK-nummer van het bedrijf (varchar, verplicht, uniek).", ""),
-            ("adres", "Postadres van het hoofdkantoor (varchar(255), optioneel).", ""),
-            ("plaats", "Vestigingsplaats van het hoofdkantoor (varchar(100), optioneel).", ""),
-            ("provincie", "Provincie van de vestigingsplaats (varchar(100), optioneel).", ""),
+            ("name", "Bedrijfsnaam van de klant (varchar(255), verplicht).", ""),
+            ("chamber_of_commerce_number", "KvK-nummer van het bedrijf (varchar, verplicht, uniek).", ""),
+            ("address", "Postadres van het hoofdkantoor (varchar(255), optioneel).", ""),
+            ("city", "Vestigingsplaats van het hoofdkantoor (varchar(100), optioneel).", ""),
+            ("province", "Provincie van de vestigingsplaats (varchar(100), optioneel).", ""),
             ("latitude", "Breedtegraad van de locatie, voor kaartweergave (decimal(9,6), optioneel).", ""),
             ("longitude", "Lengtegraad van de locatie, voor kaartweergave (decimal(9,6), optioneel).", ""),
-            ("aangemaakt_op", "Tijdstip waarop de klant is aangemaakt (datetime, automatisch gezet).", ""),
-            ("sector", "Bedrijfssector (bepaalt het verbruiksprofiel): 'industrie', 'kantoor', 'retail', 'logistiek', 'horeca' of 'agrarisch' (enum, verplicht).", ""),
+            ("created_at", "Tijdstip waarop de klant is aangemaakt (datetime, automatisch gezet).", ""),
+            ("sector", "Bedrijfssector (bepaalt het verbruiksprofiel): 'industry', 'office', 'retail', 'logistics', 'hospitality' of 'agriculture' (enum, verplicht).", ""),
         ],
     ),
     (
         "account",
-        "Vestiging of kostenplaats van een klant. Eén klant kan meerdere accounts "
+        "Vestiging of kostenplaats van een klant. Eén customer kan meerdere accounts "
         "hebben; elk account heeft eigen contracten.",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
-            ("klant_id", "Klant waartoe dit account behoort (int, verplicht).", "FK -> klant.id"),
-            ("naam", "Naam van de vestiging/het account, bv. 'Vestiging Noord' (varchar, verplicht).", ""),
-            ("kostenplaats", "Interne kostenplaatscode (varchar(100), optioneel).", ""),
-            ("adres", "Vestigingsadres (varchar(255), optioneel).", ""),
+            ("customer_id", "Klant waartoe dit account behoort (int, verplicht).", "FK -> customer.id"),
+            ("name", "Naam van de vestiging/het account, bv. 'Vestiging Noord' (varchar, verplicht).", ""),
+            ("cost_center", "Interne kostenplaatscode (varchar(100), optioneel).", ""),
+            ("address", "Vestigingsadres (varchar(255), optioneel).", ""),
         ],
     ),
     (
@@ -71,214 +71,214 @@ TABELLEN = [
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
             ("account_id", "Account waaronder dit contract valt (int, verplicht).", "FK -> account.id"),
-            ("contractnummer", "Uniek contractnummer (varchar(50), verplicht).", ""),
-            ("type", "Type energiecontract: 'vast' (vaste prijs) of 'dynamisch' (dynamische/uurprijs) (enum, verplicht).", ""),
-            ("startdatum", "Ingangsdatum van het contract (date, verplicht).", ""),
-            ("einddatum", "Einddatum van het contract (date, leeg zolang het contract loopt).", ""),
-            ("status", "Status van het contract: 'actief', 'beeindigd' of 'opgezegd' (enum, verplicht).", ""),
+            ("contract_number", "Uniek contractnummer (varchar(50), verplicht).", ""),
+            ("type", "Type energiecontract: 'fixed' (vaste prijs) of 'dynamic' (dynamische/uurprijs) (enum, verplicht).", ""),
+            ("start_date", "Ingangsdatum van het contract (date, verplicht).", ""),
+            ("end_date", "Einddatum van het contract (date, leeg zolang het contract loopt).", ""),
+            ("status", "Status van het contract: 'active', 'ended' of 'cancelled' (enum, verplicht).", ""),
         ],
     ),
     (
-        "aansluiting",
-        "Fysieke aansluiting (elektriciteit of gas) onder een contract, met "
-        "EAN-code en capaciteit. Hieraan hangen de metingen. De vlaggen "
-        "heeft_zonnepanelen/heeft_thuisbatterij gelden alleen bij type 'elektriciteit' "
-        "en bepalen of er teruglevering (meting.richting = 'teruglevering') kan zijn.",
+        "connection",
+        "Fysieke aansluiting (electricity of gas) onder een contract, met "
+        "EAN-code en capaciteit. Hieraan hangen de readings. De vlaggen "
+        "has_solar_panels/has_home_battery gelden alleen bij type 'electricity' "
+        "en bepalen of er feed_in (reading.direction = 'feed_in') kan zijn.",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
             ("contract_id", "Contract waaronder deze aansluiting valt (int, verplicht).", "FK -> contract.id"),
             ("ean_code", "Unieke EAN-code van de aansluiting (varchar, verplicht).", ""),
-            ("type", "Type aansluiting: 'elektriciteit' of 'gas' (enum, verplicht).", ""),
-            ("capaciteit", "Aansluitcapaciteit: kW bij elektriciteit, m3/uur bij gas, eenheid volgt uit `type` (decimal(10,2), optioneel).", ""),
-            ("adres", "Adres van de aansluiting (varchar(255), optioneel).", ""),
-            ("heeft_zonnepanelen", "Of er zonnepanelen op deze aansluiting zijn aangesloten (boolean, verplicht, alleen relevant bij elektriciteit).", ""),
-            ("heeft_thuisbatterij", "Of er een batterij-installatie op deze aansluiting is aangesloten (boolean, verplicht, alleen relevant bij elektriciteit).", ""),
+            ("type", "Type aansluiting: 'electricity' of 'gas' (enum, verplicht).", ""),
+            ("capacity", "Aansluitcapaciteit: kW bij electricity, m3/uur bij gas, eenheid volgt uit `type` (decimal(10,2), optioneel).", ""),
+            ("address", "Adres van de aansluiting (varchar(255), optioneel).", ""),
+            ("has_solar_panels", "Of er zonnepanelen op deze aansluiting zijn aangesloten (boolean, verplicht, alleen relevant bij electricity).", ""),
+            ("has_home_battery", "Of er een batterij-installatie op deze aansluiting is aangesloten (boolean, verplicht, alleen relevant bij electricity).", ""),
         ],
     ),
     (
-        "meting",
-        "Verbruiks- of teruglevertingsmeting van een aansluiting, met tijdstip, waarde, "
-        "eenheid, richting en expliciete granulariteit. Granulariteiten "
-        "(kwartier/uur/maand/jaar) staan door elkaar in de tabel en moeten bij "
-        "aggregaties altijd apart worden gefilterd op `granulariteit` om "
-        "dubbeltellingen te voorkomen. Filter ook op `richting` ('verbruik' versus "
-        "'teruglevering') voordat je waarden optelt: dit zijn tegengestelde "
+        "reading",
+        "Verbruiks- of terugleveringsmeting van een connection, met timestamp, waarde, "
+        "eenheid, direction en expliciete granularity. Granulariteiten "
+        "(quarter_hour/hour/month/year) staan door elkaar in de tabel en moeten bij "
+        "aggregaties altijd apart worden gefilterd op `granularity` om "
+        "dubbeltellingen te voorkomen. Filter ook op `direction` ('consumption' versus "
+        "'feed_in') voordat je waarden optelt: dit zijn tegengestelde "
         "stromen die niet zomaar bij elkaar opgeteld mogen worden.",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
-            ("aansluiting_id", "Aansluiting waarvan dit een meting is (int, verplicht).", "FK -> aansluiting.id"),
-            ("tijdstip", "Tijdstip van de meting (datetime, verplicht).", ""),
-            ("waarde", "Gemeten waarde in de eenheid van kolom `eenheid`, voor de granulariteit in kolom `granulariteit` (float, verplicht).", ""),
-            ("eenheid", "Eenheid van de waarde, bv. 'kWh' (varchar(10), verplicht, standaard 'kWh').", ""),
-            ("granulariteit", "Interval-type van de meting: 'kwartier', 'uur', 'maand' of 'jaar' (enum, verplicht).", ""),
-            ("richting", "'verbruik' (afname van het net) of 'teruglevering' (opwek die teruggeleverd wordt, bv. door zonnepanelen) (enum, verplicht).", ""),
-            ("tarief_id", "Het tarief dat op het meettijdstip gold (voor prijsberekening); alleen gevuld bij kwartier-granulariteit (int, optioneel).", "FK -> tarief.id"),
+            ("connection_id", "Aansluiting waarvan dit een meting is (int, verplicht).", "FK -> connection.id"),
+            ("timestamp", "Tijdstip van de meting (datetime, verplicht).", ""),
+            ("value", "Gemeten waarde in de eenheid van kolom `unit`, voor de granulariteit in kolom `granularity` (float, verplicht).", ""),
+            ("unit", "Eenheid van de waarde, bv. 'kWh' (varchar(10), verplicht, standaard 'kWh').", ""),
+            ("granularity", "Interval-type van de meting: 'quarter_hour', 'hour', 'month' of 'year' (enum, verplicht).", ""),
+            ("direction", "'consumption' (afname van het net) of 'feed_in' (opwek die teruggeleverd wordt, bv. door zonnepanelen) (enum, verplicht).", ""),
+            ("tariff_id", "Het tarief dat op het meettijdstip gold (voor prijsberekening); alleen gevuld bij quarter_hour-granulariteit (int, optioneel).", "FK -> tariff.id"),
         ],
     ),
     (
-        "tarief",
-        "Prijs per eenheid voor een aansluitingstype en richting, geldig vanaf een "
-        "tijdstip. 'levering' is de kale leveringsprijs (verbruik); 'teruglevering' "
-        "is de vergoeding voor teruggeleverde stroom (alleen bij elektriciteit, "
-        "beduidend lager dan de leveringsprijs). Staat los van meting zodat "
+        "tariff",
+        "Prijs per eenheid voor een aansluitingstype en direction, geldig vanaf een "
+        "tijdstip. 'supply' is de kale leveringsprijs (consumption); 'feed_in' "
+        "is de vergoeding voor teruggeleverde stroom (alleen bij electricity, "
+        "beduidend lager dan de leveringsprijs). Staat los van reading zodat "
         "kosten/vergoeding = waarde x geldend tarief kan worden afgeleid via "
-        "`meting.tarief_id`.",
+        "`reading.tariff_id`.",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
-            ("type", "Aansluitingstype waarvoor dit tarief geldt: 'elektriciteit' of 'gas' (enum, verplicht).", ""),
-            ("richting", "'levering' (verbruikstarief) of 'teruglevering' (terugleververgoeding, alleen elektriciteit) (enum, verplicht).", ""),
-            ("geldig_vanaf", "Tijdstip vanaf wanneer dit tarief geldt (datetime, verplicht).", ""),
-            ("prijs_per_eenheid", "Prijs per eenheid: euro per kWh bij elektriciteit, euro per m3 bij gas (float, verplicht).", ""),
+            ("type", "Aansluitingstype waarvoor dit tarief geldt: 'electricity' of 'gas' (enum, verplicht).", ""),
+            ("direction", "'supply' (verbruikstarief) of 'feed_in' (terugleververgoeding, alleen electricity) (enum, verplicht).", ""),
+            ("valid_from", "Tijdstip vanaf wanneer dit tarief geldt (datetime, verplicht).", ""),
+            ("price_per_unit", "Prijs per eenheid: euro per kWh bij electricity, euro per m3 bij gas (float, verplicht).", ""),
         ],
     ),
     (
-        "factuur",
-        "Factuur aan een klant, optioneel gekoppeld aan een specifiek contract. "
-        "Dekt een periode (periode_van t/m periode_tot) en is berekend uit de "
-        "echte metingen van die periode: bedrag = leveringskosten - "
+        "invoice",
+        "Factuur aan een customer, optioneel gekoppeld aan een specifiek contract. "
+        "Dekt een periode (period_from t/m period_to) en is berekend uit de "
+        "echte readings van die periode: amount = leveringskosten - "
         "terugleververgoeding. Facturen zonder lopend contract "
         "(bv. een eindafrekening) moeten kunnen; daarom is contract_id optioneel "
-        "terwijl klant_id altijd verplicht is.",
+        "terwijl customer_id altijd verplicht is.",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
-            ("klant_id", "Klant aan wie de factuur is gericht (int, verplicht).", "FK -> klant.id"),
+            ("customer_id", "Klant aan wie de factuur is gericht (int, verplicht).", "FK -> customer.id"),
             ("contract_id", "Contract waarop de factuur betrekking heeft (int, optioneel: leeg bij facturen zonder lopend contract).", "FK -> contract.id"),
-            ("factuurnummer", "Uniek factuurnummer (varchar(50), verplicht).", ""),
-            ("bedrag", "Totaal factuurbedrag: leveringskosten - terugleververgoeding (float, verplicht).", ""),
-            ("periode_van", "Eerste dag van de periode waarop deze factuur betrekking heeft (date, verplicht).", ""),
-            ("periode_tot", "Laatste dag van de periode waarop deze factuur betrekking heeft (date, verplicht).", ""),
-            ("datum", "Factuurdatum (date, verplicht).", ""),
-            ("status", "Status van de factuur: 'open', 'betaald' of 'te_laat' (enum, verplicht).", ""),
+            ("invoice_number", "Uniek factuurnummer (varchar(50), verplicht).", ""),
+            ("amount", "Totaal factuurbedrag: leveringskosten - terugleververgoeding (float, verplicht).", ""),
+            ("period_from", "Eerste dag van de periode waarop deze factuur betrekking heeft (date, verplicht).", ""),
+            ("period_to", "Laatste dag van de periode waarop deze factuur betrekking heeft (date, verplicht).", ""),
+            ("date", "Factuurdatum (date, verplicht).", ""),
+            ("status", "Status van de factuur: 'open', 'paid' of 'overdue' (enum, verplicht).", ""),
         ],
     ),
     (
-        "contactmoment",
+        "interaction",
         "Klantcontactmoment (bv. een chatsessie), met een AI-samenvatting. Bevat "
-        "de losse berichten via de tabel contactmoment_bericht.",
+        "de losse berichten via de tabel interaction_message.",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
-            ("klant_id", "Klant waarover dit contactmoment gaat (int, verplicht).", "FK -> klant.id"),
-            ("sessie_id", "Chatsessie-identifier; vervolgvragen met dezelfde sessie_id horen bij hetzelfde contactmoment (varchar, verplicht).", ""),
-            ("samenvatting", "AI-gegenereerde samenvatting van het contactmoment (text, optioneel).", ""),
-            ("aangemaakt_op", "Tijdstip waarop het contactmoment is aangemaakt (datetime, automatisch gezet).", ""),
+            ("customer_id", "Klant waarover dit contactmoment gaat (int, verplicht).", "FK -> customer.id"),
+            ("session_id", "Chatsessie-identifier; vervolgvragen met dezelfde session_id horen bij hetzelfde contactmoment (varchar, verplicht).", ""),
+            ("summary", "AI-gegenereerde samenvatting van het contactmoment (text, optioneel).", ""),
+            ("created_at", "Tijdstip waarop het contactmoment is aangemaakt (datetime, automatisch gezet).", ""),
         ],
     ),
     (
-        "contactmoment_bericht",
-        "Eén bericht binnen een contactmoment. Samen vormen de berichten van een "
-        "contactmoment de volledige chatgeschiedenis (gebruiker + agent).",
+        "interaction_message",
+        "Eén bericht binnen een interaction. Samen vormen de berichten van een "
+        "interaction de volledige chatgeschiedenis (user + agent).",
         [
             ("id", "Primaire sleutel (int, auto increment).", "PK"),
-            ("contactmoment_id", "Contactmoment waartoe dit bericht behoort (int, verplicht).", "FK -> contactmoment.id"),
-            ("afzender", "Wie het bericht verstuurde: 'gebruiker' of 'agent' (enum, verplicht).", ""),
-            ("tekst", "Inhoud van het bericht (text, verplicht).", ""),
-            ("tijdstip", "Tijdstip van het bericht (datetime, automatisch gezet).", ""),
+            ("interaction_id", "Contactmoment waartoe dit bericht behoort (int, verplicht).", "FK -> interaction.id"),
+            ("sender", "Wie het bericht verstuurde: 'user' of 'agent' (enum, verplicht).", ""),
+            ("text", "Inhoud van het bericht (text, verplicht).", ""),
+            ("timestamp", "Tijdstip van het bericht (datetime, automatisch gezet).", ""),
         ],
     ),
 ]
 
-VOORBEELDVRAGEN = [
+EXAMPLE_QUESTIONS = [
     (
         "Hoeveel klanten hebben we in totaal?",
-        "SELECT COUNT(*) AS aantal_klanten FROM klant",
+        "SELECT COUNT(*) AS customer_count FROM customer",
     ),
     (
         "Welke klanten hebben een actief contract?",
-        "SELECT DISTINCT k.naam FROM klant k "
-        "JOIN account a ON a.klant_id = k.id "
-        "JOIN contract c ON c.account_id = a.id "
-        "WHERE c.status = 'actief' LIMIT 50",
+        "SELECT DISTINCT cu.name FROM customer cu "
+        "JOIN account a ON a.customer_id = cu.id "
+        "JOIN contract co ON co.account_id = a.id "
+        "WHERE co.status = 'active' LIMIT 50",
     ),
     (
         "Wat is het totale verbruik (kWh) per aansluiting over de laatste 30 dagen, op kwartierniveau?",
-        "SELECT aansluiting_id, SUM(waarde) AS totaal_kwh FROM meting "
-        "WHERE granulariteit = 'kwartier' AND eenheid = 'kWh' AND richting = 'verbruik' "
-        "AND tijdstip >= NOW() - INTERVAL 30 DAY "
-        "GROUP BY aansluiting_id LIMIT 100",
+        "SELECT connection_id, SUM(value) AS total_kwh FROM reading "
+        "WHERE granularity = 'quarter_hour' AND unit = 'kWh' AND direction = 'consumption' "
+        "AND timestamp >= NOW() - INTERVAL 30 DAY "
+        "GROUP BY connection_id LIMIT 100",
     ),
     (
         "Welke facturen staan nog open?",
-        "SELECT factuurnummer, bedrag, datum FROM factuur WHERE status = 'open' LIMIT 50",
+        "SELECT invoice_number, amount, date FROM invoice WHERE status = 'open' LIMIT 50",
     ),
     (
         "Hoeveel contactmomenten zijn er per klant geregistreerd?",
-        "SELECT klant_id, COUNT(*) AS aantal_contactmomenten FROM contactmoment "
-        "GROUP BY klant_id LIMIT 100",
+        "SELECT customer_id, COUNT(*) AS interaction_count FROM interaction "
+        "GROUP BY customer_id LIMIT 100",
     ),
     (
         "Welke aansluitingen zijn van het type gas, en wat is hun capaciteit?",
-        "SELECT id, ean_code, capaciteit FROM aansluiting WHERE type = 'gas' LIMIT 100",
+        "SELECT id, ean_code, capacity FROM connection WHERE type = 'gas' LIMIT 100",
     ),
     (
         "Wat is het meest recente geldende elektriciteitstarief per kWh?",
-        "SELECT prijs_per_eenheid, geldig_vanaf FROM tarief "
-        "WHERE type = 'elektriciteit' AND richting = 'levering' ORDER BY geldig_vanaf DESC LIMIT 1",
+        "SELECT price_per_unit, valid_from FROM tariff "
+        "WHERE type = 'electricity' AND direction = 'supply' ORDER BY valid_from DESC LIMIT 1",
     ),
     (
         "Welke contracten lopen nog (geen einddatum en status actief)?",
-        "SELECT c.contractnummer, c.status FROM contract c "
-        "WHERE c.einddatum IS NULL AND c.status = 'actief' LIMIT 50",
+        "SELECT co.contract_number, co.status FROM contract co "
+        "WHERE co.end_date IS NULL AND co.status = 'active' LIMIT 50",
     ),
     (
         "Welke aansluitingen hebben zonnepanelen?",
-        "SELECT id, ean_code, heeft_thuisbatterij FROM aansluiting WHERE heeft_zonnepanelen = TRUE LIMIT 100",
+        "SELECT id, ean_code, has_home_battery FROM connection WHERE has_solar_panels = TRUE LIMIT 100",
     ),
     (
         "Wat is de totale terugleververgoeding per aansluiting over de laatste 30 dagen?",
-        "SELECT m.aansluiting_id, SUM(m.waarde * t.prijs_per_eenheid) AS vergoeding_euro "
-        "FROM meting m JOIN tarief t ON t.id = m.tarief_id "
-        "WHERE m.richting = 'teruglevering' AND m.granulariteit = 'kwartier' "
-        "AND m.tijdstip >= NOW() - INTERVAL 30 DAY "
-        "GROUP BY m.aansluiting_id LIMIT 100",
+        "SELECT r.connection_id, SUM(r.value * t.price_per_unit) AS compensation_euro "
+        "FROM reading r JOIN tariff t ON t.id = r.tariff_id "
+        "WHERE r.direction = 'feed_in' AND r.granularity = 'quarter_hour' "
+        "AND r.timestamp >= NOW() - INTERVAL 30 DAY "
+        "GROUP BY r.connection_id LIMIT 100",
     ),
     (
         "Hoeveel klanten zitten er per provincie?",
-        "SELECT provincie, COUNT(*) AS aantal_klanten FROM klant "
-        "GROUP BY provincie ORDER BY aantal_klanten DESC LIMIT 50",
+        "SELECT province, COUNT(*) AS customer_count FROM customer "
+        "GROUP BY province ORDER BY customer_count DESC LIMIT 50",
     ),
     (
         "Welke klanten zitten in Zuid-Holland?",
-        "SELECT naam, plaats FROM klant WHERE provincie = 'Zuid-Holland' LIMIT 100",
+        "SELECT name, city FROM customer WHERE province = 'Zuid-Holland' LIMIT 100",
     ),
     (
         "Wat is de omzet per klant per maand?",
-        "SELECT klant_id, periode_van, SUM(bedrag) AS omzet FROM factuur "
-        "GROUP BY klant_id, periode_van ORDER BY klant_id, periode_van LIMIT 100",
+        "SELECT customer_id, period_from, SUM(amount) AS revenue FROM invoice "
+        "GROUP BY customer_id, period_from ORDER BY customer_id, period_from LIMIT 100",
     ),
     (
         "Wat was de inhoud van het laatste afgeronde contactmoment van een klant?",
-        "SELECT klant_id, id, aangemaakt_op, samenvatting FROM contactmoment "
-        "WHERE samenvatting IS NOT NULL ORDER BY aangemaakt_op DESC LIMIT 100",
+        "SELECT customer_id, id, created_at, summary FROM interaction "
+        "WHERE summary IS NOT NULL ORDER BY created_at DESC LIMIT 100",
     ),
 ]
 
-AGENT_INSTRUCTIE = """\
+AGENT_INSTRUCTION = """\
 Je bent de chatassistent van EnergySupplyChat, een energieleverancier voor \
 zakelijke klanten. Je helpt medewerkers van het klantenserviceteam met vragen \
 over klanten (inclusief hun vestigingsplaats/provincie), accounts, contracten, \
-aansluitingen, metingen (verbruik en teruglevering), tarieven, \
+aansluitingen, metingen (consumption en feed_in), tarieven, \
 facturen en contactmomenten.
 
 Toon: zakelijk en behulpzaam. Antwoord duidelijk en to-the-point, zonder \
 overbodige beleefdheidsformules.
 
-Werkwijze: zoek eerst in TabelMetadata welke tabellen relevant zijn voor de \
-vraag, haal daarna de KolomMetadata van die tabellen op om een correcte SQL- \
-query te schrijven. Gebruik VoorbeeldVraag als voorbeeld bij vergelijkbare \
-vragen. Let bij meting altijd op de kolommen `granulariteit` en `richting`: \
-filter daarop voordat je waarden optelt, anders tel je kwartier- en \
-maandcijfers of verbruik en teruglevering dubbel/tegen elkaar op.
+Werkwijze: zoek eerst in TableMetadata welke tabellen relevant zijn voor de \
+vraag, haal daarna de ColumnMetadata van die tabellen op om een correcte SQL- \
+query te schrijven. Gebruik ExampleQuestion als voorbeeld bij vergelijkbare \
+vragen. Let bij reading altijd op de kolommen `granularity` en `direction`: \
+filter daarop voordat je waarden optelt, anders tel je quarter_hour- en \
+maandcijfers of consumption en feed_in dubbel/tegen elkaar op.
 
-Contactmomenten: een contactmoment wordt al aangemaakt zodra de eerste vraag \
+Contactmomenten: een interaction wordt al aangemaakt zodra de eerste vraag \
 van een sessie binnenkomt, nog vóórdat het antwoord bekend is; het veld \
-`samenvatting` wordt pas na afloop van die vraag gevuld. Vraagt iemand naar het \
+`summary` wordt pas na afloop van die vraag gevuld. Vraagt iemand naar het \
 laatste/meest recente contactmoment van een klant, filter dan op \
-`samenvatting IS NOT NULL`, anders kan het nog lege contactmoment van de \
+`summary IS NOT NULL`, anders kan de nog lege interaction van de \
 huidige vraag zelf als resultaat verschijnen.
 
-Omzet en gefactureerde bedragen: gebruik hiervoor altijd de tabel `factuur` \
-(kolom `bedrag`, periode via `periode_van`/`periode_tot`), niet een berekening \
-via `meting x tarief`. Die laatste is alleen een losse verbruiksberekening en \
+Omzet en gefactureerde bedragen: gebruik hiervoor altijd de tabel `invoice` \
+(kolom `amount`, periode via `period_from`/`period_to`), niet een berekening \
+via `reading x tariff`. Die laatste is alleen een losse verbruiksberekening en \
 dekt geen volledige of gefactureerde periodes.
 
 Grens: beantwoord uitsluitend vragen op basis van gegevens die daadwerkelijk \
@@ -291,31 +291,31 @@ def main():
     session = SessionLocal()
     try:
         # Idempotent: eerst wissen (kind vóór ouder i.v.m. FK), dan opnieuw vullen.
-        session.query(KolomMetadata).delete()
-        session.query(TabelMetadata).delete()
-        session.query(VoorbeeldVraag).delete()
-        session.query(AgentInstructie).delete()
+        session.query(ColumnMetadata).delete()
+        session.query(TableMetadata).delete()
+        session.query(ExampleQuestion).delete()
+        session.query(AgentInstruction).delete()
         session.flush()
 
-        print(f"Vul TabelMetadata/KolomMetadata voor {len(TABELLEN)} tabellen...")
-        for tabelnaam, doel, kolommen in TABELLEN:
-            tabel = TabelMetadata(tabelnaam=tabelnaam, doel=doel)
-            session.add(tabel)
+        print(f"Vul TableMetadata/ColumnMetadata voor {len(TABLES)} tabellen...")
+        for table_name, purpose, columns in TABLES:
+            table = TableMetadata(table_name=table_name, purpose=purpose)
+            session.add(table)
             session.flush()
-            for kolomnaam, kolom_doel, relaties in kolommen:
-                session.add(KolomMetadata(
-                    tabel_metadata_id=tabel.id,
-                    kolomnaam=kolomnaam,
-                    doel=kolom_doel,
-                    relaties=relaties or None,
+            for column_name, column_purpose, relations in columns:
+                session.add(ColumnMetadata(
+                    table_metadata_id=table.id,
+                    column_name=column_name,
+                    purpose=column_purpose,
+                    relations=relations or None,
                 ))
 
-        print(f"Vul {len(VOORBEELDVRAGEN)} VoorbeeldVraag-rijen...")
-        for vraag, sql in VOORBEELDVRAGEN:
-            session.add(VoorbeeldVraag(vraag=vraag, voorbeeld_sql=sql))
+        print(f"Vul {len(EXAMPLE_QUESTIONS)} ExampleQuestion-rijen...")
+        for question, sql in EXAMPLE_QUESTIONS:
+            session.add(ExampleQuestion(question=question, example_sql=sql))
 
-        print("Vul de actieve AgentInstructie...")
-        session.add(AgentInstructie(instructie=AGENT_INSTRUCTIE, actief=True))
+        print("Vul de actieve AgentInstruction...")
+        session.add(AgentInstruction(instruction=AGENT_INSTRUCTION, active=True))
 
         session.commit()
         print("Klaar: metadata succesvol weggeschreven.")

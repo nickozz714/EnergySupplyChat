@@ -7,10 +7,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/klanten': backendUrl,
+      '/customers': backendUrl,
       '/chat': backendUrl,
-      '/instellingen': backendUrl,
-      '/gezondheid': backendUrl,
+      '/settings': backendUrl,
+      '/health': backendUrl,
     },
   },
 })
